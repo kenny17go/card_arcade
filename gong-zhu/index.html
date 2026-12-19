@@ -52,6 +52,8 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 .metrics>div,.award,.plot,.compare{border-radius:12px;padding:9px;background:#052d2c}
 .metrics b{font-size:20px;color:#fff0c5;font-variant-numeric:tabular-nums}.plot svg,progress{display:block;width:100%;margin-top:8px}progress{height:8px;accent-color:#6ceab7}.compare{font-size:14px;line-height:1.8}.reminder{color:#ffe59e;font-size:14px;border-color:#ffcf76}
 @media(min-width:560px){.metrics{grid-template-columns:repeat(4,1fr)}}
+#options button{padding:5px 1px;font-size:15px}.comparePlay{text-align:left;border-bottom:1px solid #ffffff24}.comparePlay summary{padding:10px 2px}.comparePlay p{font-size:14px;color:#c1ebdb;line-height:1.8}
+@media(max-width:355px){#options button{font-size:13px}}
 </style>
 <div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
 <div id="remind" hidden></div><div id="summary"></div><div id="options"></div>
@@ -62,7 +64,7 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 <section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div><div id="forecast" hidden></div></section>
 <div id="mine"></div><div class="hand" id="hand"></div><div id="action"></div>
 <nav><button id="last" onclick="lastTrick()">上一墩</button><button onclick="review()">牌譜</button><button onclick="stats()">戰績</button><button id="extra"></button></nav>
-</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.3</footer><div id="warn"></div>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.4</footer><div id="warn"></div>
 <dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
 <script>
 const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
@@ -79,8 +81,102 @@ function score(w){
  return {v:solo?50:m?2*v:v,h,p,j,m:solo?'單吃 +50':m?'×2':'—',n:hearts.length}
  })}
  // Sample hidden hands consistent with exposed void suits.
+// Only the acting hand, public tricks, captures and remaining hand sizes are observed.
+function master(g,opts,random=Math.random){
+ const me=(g.l+g.t.length)%4,hand=g.h[me],others=[0,1,2,3].filter(i=>i!==me)
+ const unavailable=new Set([...hand,...g.w.flat(),...g.t]),pool=deck.filter(c=>!unavailable.has(c))
+ const voids=[0,0,0,0]
+ for(let [l,...t] of [...g.log,[g.l,...g.t]])for(let i=1;i<t.length;i++)if(s(t[i])!==s(t[0]))voids[(l+i)%4]|=1<<s(t[0])
+ const possible=[0,1,2,3].map(u=>others.filter(i=>!(voids[i]&(1<<u))))
+ const sizes=g.h.map(h=>h.length),values=opts.map(()=>0)
+ const utility=(v,i)=>v[i]+v.reduce((n,x,j)=>j===i?n:n+10*Math.sign(v[i]-x)-0.19*x,0)
+ function endgame(r){
+  if(r.t.length===4)take(r)
+  if(!r.t.length&&!r.h[r.l].length)return score(r.w).map(x=>x.v)
+  const i=(r.l+r.t.length)%4
+  let high=-Infinity,best
+  for(let c of legal(r)){
+   let q={l:r.l,h:r.h.map(a=>a.slice()),w:r.w.map(a=>a.slice()),t:r.t.slice(),log:[]}
+   play(q,c)
+   let v=endgame(q),x=utility(v,i)
+   if(x>high){high=x;best=v}
+  }
+  return best
+ }
+ function rollout(h,c){
+  let l=g.l,t=g.t.slice(),w=g.w.map(a=>a.slice())
+  h[me].splice(h[me].indexOf(c),1);t.push(c)
+  for(;;){
+   if(t.length===4){
+    l=winner(l,t);w[l].push(...t);t=[]
+    if(!h[l].length)return score(w).map(x=>x.v)
+   }
+   let i=(l+t.length)%4,a=h[i],u=s(t[0]),hi=-1,points=0
+   for(let x of t){
+    if(s(x)===u)hi=Math.max(x,hi)
+    points+=x===36?-100:x===22?100:x>=42?-Math.max(10,(x-46)*10):0
+   }
+   const follow=t.length&&a.some(x=>s(x)===u)
+   let k=0,best=-Infinity
+   for(let j=0;j<a.length;j++){
+    let x=a[j],r=x%13,b
+    if(follow&&s(x)!==u)continue
+    if(!t.length)b=-r+random()*7-(x===36||x===22?40:x>=39?3:0)
+    else if(!follow||x<hi)b=x===36?150:x===22?-130:r+(x>=42?28:x===37||x===38?16:0)
+    else if(x===36)b=-100
+    else if(points>0||x===22)b=60+r
+    else if(t.length===3&&points===0&&x<42)b=r+10
+    else b=-22+(t.length===3?r:-r)
+    if(b>best){best=b;k=j}
+   }
+   t.push(a.splice(k,1)[0])
+  }
+ }
+ let samples=0
+ function evaluate(h,exact){
+  samples++
+  opts.forEach((c,k)=>{
+   let hands=h.map(a=>a.slice()),v
+   if(exact){
+    let q={h:hands,l:g.l,t:g.t.slice(),w:g.w.map(a=>a.slice()),log:[]}
+    play(q,c);v=endgame(q)
+   }else v=rollout(hands,c)
+   values[k]+=utility(v,me)
+  })
+ }
+ const empty=()=>sizes.map((_,i)=>i===me?hand:[])
+ if(hand.length<=2){
+  let h=empty()
+  function assign(j){
+   if(j===pool.length){evaluate(h,true);return}
+   let c=pool[j]
+   for(let i of possible[s(c)])if(h[i].length<sizes[i]){
+    h[i].push(c);assign(j+1);h[i].pop()
+   }
+  }
+  assign(0)
+ }else{
+  for(let attempt=0;attempt<180&&samples<64;attempt++){
+   let h=empty()
+   for(let j=pool.length-1;j;j--){let k=Math.floor(random()*(j+1));[pool[k],pool[j]]=[pool[j],pool[k]]}
+   pool.sort((a,b)=>possible[s(a)].length-possible[s(b)].length)
+   let valid=true
+   for(let x of pool){
+    let seats=possible[s(x)],total=0
+    for(let i of seats)total+=sizes[i]-h[i].length
+    if(!total){valid=false;break}
+    let r=random()*total
+    for(let i of seats)if((r-=sizes[i]-h[i].length)<0){h[i].push(x);break}
+   }
+   if(valid)evaluate(h,false)
+  }
+ }
+ if(!samples)return bot(g,2)
+ return opts[values.indexOf(Math.max(...values))]
+}
+
 function bot(g,level=db.level||1){
- let opts=legal(g);if(opts.length==1)return opts[0]
+ let opts=legal(g);if(opts.length==1)return opts[0];if(level===3)return master(g,opts)
  let me=(g.l+g.t.length)%4,other=names.map((_,i)=>i).filter(i=>i!=me),pool=deck.filter(c=>!g.h[me].includes(c)&&!g.t.includes(c)&&!g.w.some(a=>a.includes(c))),voids=names.map(()=>new Set)
  for(let [l,...a] of g.log.concat([[g.l,...g.t]]))a.forEach((c,k)=>{if(s(c)!=s(a[0]))voids[(l+k)%4].add(s(c))})
  let values=opts.map(()=>0),samples=0
@@ -286,7 +382,7 @@ function validateExtras(d){
  }
  if(!d.practice)return
  const p=d.practice,r=d.history[p.index]
- if(!Number.isInteger(p.index)||!r||![1,2].includes(p.level)||typeof p.started!=='boolean')throw Error()
+ if(!Number.isInteger(p.index)||!r||![1,2,3].includes(p.level)||typeof p.started!=='boolean')throw Error()
  const b=initial(r,p.index),saved=d.g
  function add(c){if(!legal(b).includes(c))throw Error();play(b,c)}
  for(const [l,...t] of saved.log){if(l!==b.l||t.length!==4)throw Error();t.forEach(add);take(b)}
@@ -316,7 +412,7 @@ function lobby(){
  clearTimeout(timer);active=false;sel=null;$('home').hidden=false;$('game').hidden=true
  let g=db.g,end=g.log.length===13,busy=!end&&(g.t.length||g.log.length||db.started),a=db.history
  $('summary').textContent=busy?tier(db.level)+' · 第 '+(a.length+1)+' 局 · 第 '+(g.log.length+1)+' 墩':a.length?'共 '+a.length+' 局　第一名 '+a.filter(r=>place(r)===1).length+' 次　上局 '+signed(a.at(-1).points[0])+' 分':'台灣拱豬　·　單人對戰三位電腦'
- $('options').innerHTML=busy?'<small style="margin:auto">進度已保留，設定可調整下局難度</small>':['自動升級','標準','挑戰'].map((n,i)=>'<button aria-pressed="'+((db.mode||0)===i)+'" onclick="db.mode='+i+';save();lobby()">'+n+'</button>').join('')
+ $('options').innerHTML=busy?'<small style="margin:auto">進度已保留，設定可調整下局難度</small>':['自動升級','標準','挑戰','大師'].map((n,i)=>'<button aria-pressed="'+((db.mode||0)===i)+'" onclick="db.mode='+i+';save();lobby()">'+n+'</button>').join('')
  const cup=ongoing(),pr=db.practice
  $('series').hidden=false
  $('series').textContent=pr?'結束練習':cup?'查看積分榜':busy?'多局積分賽 · 本局結束後開放':'多局積分賽'
@@ -358,6 +454,35 @@ function render(){
 }
 function modal(html){clearTimeout(timer);$('panel').innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
 box.onclose=render
+function compareMaster(index){
+ const r=db.history[index]
+ if(!r||r.log.length!==13)return
+ const g=initial(r,index),lines=[]
+ for(const [l,...played] of r.log){
+  for(let x of played){
+   if((g.l+g.t.length)%4===0){
+    const opts=legal(g),forced=opts.length===1
+    // Use a reproducible seed derived solely from visible information.
+    let z=739
+    for(let c of [...g.h[0],...g.log.flat(),...g.t])z=Math.imul(z+1,31)+c
+    const rng=()=>((z=Math.imul(z,1664525)+1013904223>>>0)/4294967296)
+    const y=forced?opts[0]:master(g,opts,rng)
+    lines.push({x,y,forced,before:g.t.map(face).join(' ')||'你領牌',hand:g.h[0].map(face).join(' ')})
+   }
+   play(g,x)
+  }
+  take(g)
+ }
+ const choices=lines.filter(x=>!x.forced),different=choices.filter(x=>x.x!==x.y)
+ modal('<h2>大師怎麼打</h2><b>第 '+(index+1)+' 局 · '+choices.length+' 次可選，'+different.length+' 次不同</b><p><small>依照你每次出牌時的手牌和已公開資訊重算，接著沿用原牌局。金色代表打法不同，不代表你出錯。點開看當時的手牌。</small></p>'+lines.map(({x,y,forced,before,hand},i)=>'<details class="comparePlay"><summary><span>第 '+(i+1)+' 墩　你 '+face(x)+'</span>　'+(forced?'僅此一張':x===y?'相同':'<b>大師 '+face(y)+'</b>')+'</summary><p>桌面　'+before+'<br>手牌　'+hand+'</p></details>').join('')+'<button onclick="review('+index+')">回牌譜</button>')
+}
+function masterGap(){
+ const a=rows().filter(x=>x.level===3).slice(-20)
+ if(!a.length)return '<p>完成大師級正式局後，這裡會比較你和三位大師的平均得分。</p>'
+ let self=sum(a.map(x=>x.value))/a.length,opp=sum(a.map(x=>sum(db.history[x.i].points.slice(1))))/(3*a.length)
+ return '<div class="cup"><b>最近 '+a.length+' 局 · 你與三位大師</b><br>你 '+self.toFixed(1)+'　大師平均 '+opp.toFixed(1)+'<br><strong>每局'+(self>=opp?'領先 ':'落後 ')+Math.abs(self-opp).toFixed(1)+' 分</strong><br><small>每局比較你的得分與三位對手的平均，單局受手牌影響。</small></div>'
+}
+
 function result(){
  let a=score(db.g.w),c=db.cups?.at(-1),idx=db.history.length-1
  if(db.practice){
@@ -365,13 +490,13 @@ function result(){
  modal('<h2>同牌練習 · '+signed(a[0].v)+' 分</h2><p>原局 '+signed(original)+' 分　差異 '+signed(a[0].v-original)+' 分<br>練習不列入戰績與積分賽。</p>'+breakdown(a)+'<nav><button onclick="practice()">再試一次</button><button onclick="leavePractice()">回正式進度</button></nav>');return
  }
  const ranking=c&&idx>=c.start&&idx<c.start+c.size?board(c):''
- modal((unlocked.length?'<p class="award">新勳章 · '+unlocked.join('、')+'</p>':'')+remind()+(!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
-function review(idx){let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+(!db.practice&&log.length===13?'<button onclick="practice('+(idx??db.history.length-1)+')">同牌重挑 · 不列入戰績</button><p>四家起手牌、首攻與難度相同，電腦可能改變出牌。</p>':'')+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
-function tier(k){return k===2?'挑戰':'標準'}
+ modal((unlocked.length?'<p class="award">新勳章 · '+unlocked.join('、')+'</p>':'')+remind()+(!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav><button onclick="compareMaster('+idx+')">大師怎麼打</button>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
+function review(idx){let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+(!db.practice&&log.length===13?'<button onclick="compareMaster('+(idx??db.history.length-1)+')">大師怎麼打</button> <button onclick="practice('+(idx??db.history.length-1)+')">同牌重挑 · 不列入戰績</button><p>四家起手牌、首攻與難度相同，電腦可能改變出牌。</p>':'')+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
+function tier(k){return k===3?'大師':k===2?'挑戰':'標準'}
 function place(r){return 1+r.points.filter(x=>x>r.points[0]).length}
 function target(){
- if(db.mode===1||db.mode===2)return db.mode
- let a=db.history.filter(r=>r.level!==2).slice(-20)
+ if(db.mode===1||db.mode===2||db.mode===3)return db.mode
+ let a=db.history.filter(r=>(r.level||1)===1).slice(-20)
  return db.promoted||a.length===20&&sum(a.map(place))<=44&&a.filter(r=>place(r)===1).length>=6?2:1
 }
 // Derive metrics from formal rounds only. Reuse rows while the history is append-only.
@@ -428,7 +553,8 @@ function filtered(){return rows().filter(x=>!filterLevel||x.level===filterLevel)
 function stats(){
  let all=filtered(),a=span?all.slice(-span):all,n=a.length
  let buttons=(values,current,labels,prop)=>'<nav class="tabs">'+values.map((v,i)=>'<button aria-pressed="'+(v===current)+'" onclick="'+prop+'='+v+';stats()">'+labels[i]+'</button>').join('')+'</nav>'
- let html='<h2>戰績中心</h2><nav><button onclick="awards()">勳章</button><button onclick="cupHistory()">積分賽</button><button onclick="backup()">備份</button></nav>'+buttons([0,1,2],filterLevel,['全難度','標準','挑戰'],'filterLevel')+buttons([20,50,100,0],span,['近 20','近 50','近 100','全部'],'span')
+ let html='<h2>戰績中心</h2><nav><button onclick="awards()">勳章</button><button onclick="cupHistory()">積分賽</button><button onclick="backup()">備份</button></nav>'+buttons([0,1,2,3],filterLevel,['全難度','標準','挑戰','大師'],'filterLevel')+buttons([20,50,100,0],span,['近 20','近 50','近 100','全部'],'span')
+ if(filterLevel===3)html+=masterGap()
  if(!n)return modal(html+'<p>此難度尚無正式戰績。練習不計入統計。</p>')
  let m=summaryOf(a),vs=''
  if(all.length>=40){
@@ -445,13 +571,13 @@ function historyPage(page){
  const a=filtered().reverse(),pages=Math.ceil(a.length/25)
  modal('<h2>正式牌譜 · '+(page+1)+' / '+pages+'</h2><nav><button onclick="stats()">戰績</button><button '+(!page?'disabled':'')+' onclick="historyPage('+(page-1)+')">較新</button><button '+(page+1>=pages?'disabled':'')+' onclick="historyPage('+(page+1)+')">較早</button></nav>'+a.slice(page*25,page*25+25).map(x=>'<p><button onclick="review('+x.i+')">第 '+(x.i+1)+' 局</button> '+tier(x.level)+' · '+new Date(db.history[x.i].date).toLocaleDateString('zh-TW')+' · #'+x.rank+'　'+signed(x.value)+'</p>').join(''))
 }
-function settings(){modal('<h2>牌桌設定</h2><label>牌面提示 <select id="hintmode" onchange="db.hints=+this.value;save();if(active)render()">'+['經典模式','基本提示','新手模式'].map((n,i)=>'<option value='+i+(hints()===i?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small>基本提示標示豬、羊與變壓器。新手模式加上紅心分數及本墩暫估。長按牌面看說明。牌面為原始分值，全紅時豬羊反轉。</small><br><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。挑戰會增加推演次數，並考慮排名。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
+function settings(){modal('<h2>牌桌設定</h2><label>牌面提示 <select id="hintmode" onchange="db.hints=+this.value;save();if(active)render()">'+['經典模式','基本提示','新手模式'].map((n,i)=>'<option value='+i+(hints()===i?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small>基本提示標示豬、羊與變壓器。新手模式加上紅心分數及本墩暫估。長按牌面看說明。牌面為原始分值，全紅時豬羊反轉。</small><br><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰','固定大師'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。大師級需手動選擇，會推算缺門、模擬最多 64 組手牌，最後兩張窮舉符合缺門的分配及合法出牌。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
 function download(name,str){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([str],{type:name.endsWith('json')?'application/json':'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function csv(){download('scores.csv','\ufeff時間,難度,你,阿岳,小夏,老林\n'+db.history.map(x=>[x.date,tier(x.level),...x.points].join(',')).join('\n'))}
 function validate(d){
  if(d.exported!==undefined&&(!Number.isSafeInteger(d.exported)||d.exported<0||d.exported>d.history.length))throw Error()
  if(!d.g||!Array.isArray(d.g.t)||!Array.isArray(d.g.log))throw Error()
- if(![undefined,0,1,2].includes(d.hints)||![undefined,1,2].includes(d.level)||![undefined,0,1,2].includes(d.mode)||![undefined,true,false].includes(d.promoted)||d.version!==1||![300,650,1200].includes(d.speed)||typeof d.confirm!='boolean'||!Array.isArray(d.history))throw Error()
+ if(![undefined,0,1,2].includes(d.hints)||![undefined,1,2,3].includes(d.level)||![undefined,0,1,2,3].includes(d.mode)||![undefined,true,false].includes(d.promoted)||d.version!==1||![300,650,1200].includes(d.speed)||typeof d.confirm!='boolean'||!Array.isArray(d.history))throw Error()
  const original=d.practice?.original
  if(d.practice){if(!original)throw Error();const tmp={...d,practice:null,g:original,level:d.practice.level};validate(tmp);d.practice.original=tmp.g;validateExtras(d);return}
  validateExtras(d)
@@ -464,7 +590,7 @@ function validate(d){
  let b=deal(h.flat(),!r&&g.log.length==13?g.log[0][0]:first)
  function add(c){if(!legal(b).includes(c))throw Error();play(b,c)}
  for(let [l,...t] of g.log){if(l!==b.l)throw Error();t.forEach(add);take(b)}
- if(r){if(![undefined,1,2].includes(r.level)||b.log.length!=13||JSON.stringify(r.points)!=JSON.stringify(record(b).points)||new Date(r.date).toISOString()!==r.date)throw Error();first=b.w.findIndex(a=>a.includes(36))}
+ if(r){if(![undefined,1,2,3].includes(r.level)||b.log.length!=13||JSON.stringify(r.points)!=JSON.stringify(record(b).points)||new Date(r.date).toISOString()!==r.date)throw Error();first=b.w.findIndex(a=>a.includes(36))}
  else if(g.log.length==13){if(JSON.stringify(g.log)!=JSON.stringify(d.history.at(-1).log)||g.t.length||g.h.flat().length)throw Error();let w=names.map(()=>[]);for(let [l,...t] of g.log)w[winner(l,t)].push(...t);d.g={h:names.map(()=>[]),t:[],log:g.log,w,l:winner(g.log[12][0],g.log[12].slice(1)),forced:false}}
  else{if(g.t.length>4||g.l!==b.l)throw Error();g.t.forEach(add);d.g=b}
  }}
