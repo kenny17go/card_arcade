@@ -54,6 +54,19 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 @media(min-width:560px){.metrics{grid-template-columns:repeat(4,1fr)}}
 #options button{padding:5px 1px;font-size:15px}.comparePlay{text-align:left;border-bottom:1px solid #ffffff24}.comparePlay summary{padding:10px 2px}.comparePlay p{font-size:14px;color:#c1ebdb;line-height:1.8}
 @media(max-width:355px){#options button{font-size:13px}}
+#mineRow{display:flex;align-items:center;justify-content:center;gap:8px}
+#notes{padding:2px 9px;font-size:14px;color:#ffdf99;min-height:38px}
+#memory{background:#103e38;border-radius:12px;font-size:13px;line-height:1.6;padding:4px}
+.keystrip{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:3px}
+.keystrip span{background:#23584c;border-radius:6px;color:#ffe0a1;line-height:1.3;padding:3px}
+.keystrip .past{background:#092f2d;color:#adc8c2}
+.trainingBox{padding:8px 6px;border:1px solid #427866;border-radius:12px}.trainingBox label{margin:6px}.trainingBox small{display:block;margin:6px}
+.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.choices button:last-child:nth-child(odd){grid-column:span 2}
+dialog.testing::backdrop{background:#062c2a}
+#game:has(#memory:not([hidden])) #desk{min-height:116px}
+@media(max-width:365px){#memory{font-size:12px}#mineRow{font-size:14px;gap:4px}#mineRow small{font-size:11px}}
+@media(max-height:520px) and (orientation:landscape){#game:has(#memory:not([hidden])) #memory{float:left;clear:left;width:48%;font-size:12px}#game:has(#memory:not([hidden])) section{margin-bottom:3px}#mineRow small{font-size:11px}}
+@media(max-height:660px) and (orientation:portrait){#game:has(#memory:not([hidden])) #desk{min-height:92px}#memory .keystrip span{padding:1px}#memory{line-height:1.35}}
 </style>
 <div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
 <div id="remind" hidden></div><div id="summary"></div><div id="options"></div>
@@ -62,9 +75,9 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 <main id="game" hidden>
 <header><button onclick="lobby()">‹ 首頁</button><small id="round"></small><button onclick="settings()">設定與規則</button></header>
 <section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div><div id="forecast" hidden></div></section>
-<div id="mine"></div><div class="hand" id="hand"></div><div id="action"></div>
+<div id="memory" hidden></div><div id="mineRow"><div id="mine"></div><button hidden id="notes" onclick="showNotes()">詳解</button></div><div class="hand" id="hand"></div><div id="action"></div>
 <nav><button id="last" onclick="lastTrick()">上一墩</button><button onclick="review()">牌譜</button><button onclick="stats()">戰績</button><button id="extra"></button></nav>
-</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.4</footer><div id="warn"></div>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.5</footer><div id="warn"></div>
 <dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
 <script>
 const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
@@ -397,7 +410,7 @@ function step(c){tone(c==null?630:345);let g=db.g;sel=null;if(c==null){take(g);i
  const prior=medals()
  db.history.push(record(g))
  unlocked=medals().filter((x,i)=>x[2]>=x[3]&&prior[i][2]<x[3]).map(x=>x[0])
- }}else play(g,c);save();render();if(g.log.length==13)result()}
+ }}else play(g,c);save();render();if(g.log.length==13)result();else if(c==null)quizAfter(g)}
 function choose(c){if(db.sound)soundInit();if(!db.confirm||sel===c)step(c);else{sel=c;render()}}
 function next(){if(db.practice){leavePractice();return}let g=db.g;if(g.log.length!=13)return;db.level=target();if(!db.mode&&db.level===2)db.promoted=true;db.g=deal(shuffle(deck.slice()),g.w.findIndex(a=>a.includes(36)));save();box.close();render()}
 let active=false,audioCtx
@@ -431,6 +444,103 @@ function enter(){
  db.started=true;save();render()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(active)render()})
+// Public observations only. Count the cards on the table as played.
+const focusCards=[38,37,36,22,8],suitOrder=[2,3,1,0],suitName=['♣ 梅花','♦ 方塊','♠ 黑桃','♥ 紅心']
+const trainingNames=['初學','練習','進階','實戰'],topics=['關鍵牌','缺門','外面張數','最大牌']
+function observations(g){
+ const seen=new Set(),missing=names.map(()=>new Set()),mine=new Set(g.h[0])
+ for(const [l,...t] of [...g.log,[g.l,...g.t]]){
+  t.forEach((c,i)=>{seen.add(c);if(s(c)!==s(t[0]))missing[(l+i)%4].add(s(t[0]))})
+ }
+ const suit=[0,1,2,3].map(u=>{
+  const left=deck.filter(c=>s(c)===u&&!seen.has(c)),own=left.filter(c=>mine.has(c)).length
+  return {out:left.length-own,own,played:13-left.length,high:left.at(-1)}
+ })
+ return {seen,mine,missing,suit}
+}
+function statusOf(o,c){return o.seen.has(c)?'已出':o.mine.has(c)?'手中':'外面'}
+function keyStrip(o){
+ return '<div class="keystrip">'+focusCards.map(c=>'<span class="'+(o.seen.has(c)?'past':'')+'">'+face(c)+'<br>'+statusOf(o,c)+'</span>').join('')+'</div>'
+}
+function memoryTable(o){
+ return '<table><tr><th>花色<th>已出<th>手中<th>外面<th>最大</tr>'+suitOrder.map(u=>{
+ const a=o.suit[u]
+ return '<tr><td>'+suitName[u]+'<td>'+a.played+'<td>'+a.own+'<td><b>'+a.out+'</b><td>'+(a.high==null?'—':face(a.high))+'</tr>'
+ }).join('')+'</table>'
+}
+function missingLine(o){
+ return names.slice(1).map((n,i)=>n+' '+(suitOrder.filter(u=>o.missing[i+1].has(u)).map(u=>'♣♦♠♥'[u]).join('')||'—')).join('　')
+}
+function showNotes(){
+ if((db.training??4)>2)return
+ const o=observations(db.g)
+ modal('<h2>記牌筆記</h2>'+keyStrip(o)+memoryTable(o)+'<p><b>確定缺門</b><br>'+missingLine(o)+'</p><p>沒跟領出花色，就能確定該家缺門。— 表示尚未觀察到。<br>外面 ＝ 13 − 已出 − 自己手中。桌面的牌也算已出。最大牌包含自己的手牌。</p><small>先記黑桃 A、K 和豬，再練習羊與變壓器。</small>')
+}
+function drawTraining(g){
+ const lv=db.training??4,btn=$('notes'),bar=$('memory')
+ btn.hidden=lv>2;bar.hidden=lv!==1
+ if(lv>2){bar.textContent='';return}
+ btn.textContent=lv===1?'詳解':'揭曉記牌'
+ if(lv!==1){bar.textContent='';return}
+ const o=observations(g)
+ bar.innerHTML=keyStrip(o)+'<div>外面／最大　'+suitOrder.map(u=>{let a=o.suit[u];return '♣♦♠♥'[u]+a.out+'／'+(a.high==null?'—':face(a.high).slice(1))}).join('　')+'</div><div>缺門　'+missingLine(o)+'</div>'
+}
+const quizData=()=>db.recall??topics.map(()=>[0,0])
+function recallStats(){
+ const q=quizData(),ratio=(a,b)=>b?(100*a/b).toFixed(0)+'%':'—'
+ return '<h2>記牌訓練</h2><b>累計答對 '+sum(q.map(x=>x[0]))+' / '+sum(q.map(x=>x[1]))+' 題</b><table><tr><th>題型<th>答對／作答<th>正確率</tr>'+q.map(([a,b],i)=>'<tr><td>'+topics[i]+'<td>'+a+' / '+b+'<td>'+ratio(a,b)+'</tr>').join('')+'</table><small>含練習牌局，跳過不計。測驗不影響牌局分數或 AI 升級。</small>'
+}
+function trainingSettings(){
+ const lv=db.training??4
+ return '<div class="trainingBox"><label>記牌訓練 <select id="trainer" onchange="db.training=+this.value;save();settings();if(active)render()">'+trainingNames.map((n,i)=>'<option value="'+(i+1)+'" '+(lv===i+1?'selected':'')+'>Lv.'+(i+1)+' '+n+'</option>').join('')+'</select></label><small>'+['牌桌顯示關鍵牌、外面張數、最大牌與缺門，點詳解看完整表格。','先回想，再按「揭曉記牌」核對。','不顯示筆記，只做記牌測驗。','關閉記牌輔助與測驗，保留原本牌面設定。'][lv-1]+'</small>'+(lv<=2?'<label><input id="quizSwitch" type="checkbox" '+(db.quizOn?'checked':'')+' onchange="db.quizOn=this.checked;save()"> 每 3 墩測驗一次</label>':lv===3?'<div>第 3、6、9、12 墩後出題</div>':'')+'<button onclick="modal(recallStats())">記牌正確率</button></div>'
+}
+let currentQuiz=null
+function question(g){
+ const o=observations(g),k=g.log.length/3-1,pick=a=>a[Math.floor(Math.random()*a.length)]
+ let u=pick(suitOrder),a=o.suit[u],title,answer,options,why
+ if(k===0){
+  const c=pick(focusCards.filter(x=>!o.mine.has(x)).length?focusCards.filter(x=>!o.mine.has(x)):focusCards)
+  title=face(c)+' 已經出過了嗎？';answer=o.seen.has(c)?'已出':'未出';options=['已出','未出']
+  why=face(c)+' · '+statusOf(o,c)
+ }else if(k===1){
+  const withVoid=suitOrder.filter(v=>o.missing.slice(1).some(x=>x.has(v)))
+  if(withVoid.length)u=pick(withVoid)
+  
+  const yes=[1,2,3].filter(i=>o.missing[i].has(u))
+  answer=yes.length?yes.map(i=>names[i]).join('、'):'尚無紀錄'
+  options=['尚無紀錄',...names.slice(1),...[[1,2],[1,3],[2,3],[1,2,3]].map(ids=>ids.map(i=>names[i]).join('、'))]
+  why=yes.length?yes.map(i=>names[i]+'在第 '+(g.log.findIndex(([l,...t])=>s(t[0])===u&&s(t[(i-l+4)%4])!==u)+1)+' 墩缺門').join('，'):'沒有對手在此花色領出時墊別的花色。'
+  title='曾沒跟出 '+suitName[u]+' 的完整名單是？'
+ }else if(k===2){
+  title=suitName[u]+' 在其他三家手上共幾張？'
+  answer=a.out+' 張';const low=Math.max(0,Math.min(8,a.out-Math.floor(Math.random()*5)));options=Array.from({length:5},(_,i)=>(low+i)+' 張')
+  why='13 − 已出 '+a.played+' − 手中 '+a.own+' ＝ '+a.out+' 張'
+ }else{
+  u=pick(suitOrder.filter(v=>o.suit[v].high!=null));a=o.suit[u]
+  title='四家手上最大的 '+suitName[u]+' 是哪張？';answer=face(a.high)
+  options=shuffle([a.high,...shuffle(deck.filter(x=>s(x)===u&&x!==a.high)).slice(0,3)]).map(face)
+  why=answer+' · '+statusOf(o,a.high)+'。最大牌包含你手上的牌。'
+ }
+ return {k,title,answer,options,why}
+}
+function quizAfter(g){
+ const lv=db.training??4
+ if(!(lv===3||(lv<=2&&db.quizOn))||![3,6,9,12].includes(g.log.length))return
+ const q=currentQuiz=question(g)
+ box.classList.add('testing')
+ modal('<small>記牌測驗 · 第 '+g.log.length+' 墩後</small><h2>'+q.title+'</h2><div class="choices">'+q.options.map((x,i)=>'<button onclick="answerQuiz('+i+')">'+x+'</button>').join('')+'</div><p><small>關閉即可跳過，牌局會繼續。</small></p>')
+}
+function answerQuiz(i){
+ const q=currentQuiz
+ if(!q||q.options[i]==null)return
+ currentQuiz=null
+ const correct=q.options[i]===q.answer
+ db.recall??=quizData()
+ const counts=db.recall[q.k];counts[1]++;if(correct)counts[0]++
+ save()
+ modal('<h2>'+(correct?'答對了':'答案是 '+q.answer)+'</h2><p>'+q.title+'<br>你的答案　'+q.options[i]+'<br>'+q.why+'</p><b>'+topics[q.k]+' · 累計 '+counts[0]+' / '+counts[1]+' 題</b><br><small>關閉後繼續牌局</small>')
+}
+
 function render(){
  if(!active){lobby();return}
  clearTimeout(timer)
@@ -448,12 +558,13 @@ function render(){
  $('forecast').hidden=hints()!==2
  $('forecast').textContent=hints()===2?forecast(g):''
  $('mine').innerHTML='<b>'+tier(db.level)+'</b>　手牌 <small>'+g.h[0].length+' 張 ・ 桌上顯示暫計分</small>'
+ drawTraining(g)
  $('hand').innerHTML=g.h[0].map(c=>card(c,i===0&&legal(g).includes(c)?'onclick="choose('+c+')"':'disabled')).join('')
  $('action').innerHTML=done&&db.practice?'<button onclick="result()">練習結果</button>':done?'<button onclick="result()">計分明細</button> <button class=main onclick="next()">下一局</button>':i==0&&db.confirm?sel===null?'<small>選牌後再點一次出牌</small>':'<button class=main onclick="step('+sel+')">出 '+face(sel)+'</button>':''
  if(!document.hidden&&!box.open&&!done&&(full||i>0))timer=setTimeout(()=>step(full?null:bot(g)),full?db.speed+650:db.speed)
 }
 function modal(html){clearTimeout(timer);$('panel').innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
-box.onclose=render
+box.onclose=()=>{currentQuiz=null;box.classList.remove("testing");render()}
 function compareMaster(index){
  const r=db.history[index]
  if(!r||r.log.length!==13)return
@@ -553,7 +664,7 @@ function filtered(){return rows().filter(x=>!filterLevel||x.level===filterLevel)
 function stats(){
  let all=filtered(),a=span?all.slice(-span):all,n=a.length
  let buttons=(values,current,labels,prop)=>'<nav class="tabs">'+values.map((v,i)=>'<button aria-pressed="'+(v===current)+'" onclick="'+prop+'='+v+';stats()">'+labels[i]+'</button>').join('')+'</nav>'
- let html='<h2>戰績中心</h2><nav><button onclick="awards()">勳章</button><button onclick="cupHistory()">積分賽</button><button onclick="backup()">備份</button></nav>'+buttons([0,1,2,3],filterLevel,['全難度','標準','挑戰','大師'],'filterLevel')+buttons([20,50,100,0],span,['近 20','近 50','近 100','全部'],'span')
+ let html='<h2>戰績中心</h2><button onclick="modal(recallStats())">記牌正確率</button><nav><button onclick="awards()">勳章</button><button onclick="cupHistory()">積分賽</button><button onclick="backup()">備份</button></nav>'+buttons([0,1,2,3],filterLevel,['全難度','標準','挑戰','大師'],'filterLevel')+buttons([20,50,100,0],span,['近 20','近 50','近 100','全部'],'span')
  if(filterLevel===3)html+=masterGap()
  if(!n)return modal(html+'<p>此難度尚無正式戰績。練習不計入統計。</p>')
  let m=summaryOf(a),vs=''
@@ -571,10 +682,12 @@ function historyPage(page){
  const a=filtered().reverse(),pages=Math.ceil(a.length/25)
  modal('<h2>正式牌譜 · '+(page+1)+' / '+pages+'</h2><nav><button onclick="stats()">戰績</button><button '+(!page?'disabled':'')+' onclick="historyPage('+(page-1)+')">較新</button><button '+(page+1>=pages?'disabled':'')+' onclick="historyPage('+(page+1)+')">較早</button></nav>'+a.slice(page*25,page*25+25).map(x=>'<p><button onclick="review('+x.i+')">第 '+(x.i+1)+' 局</button> '+tier(x.level)+' · '+new Date(db.history[x.i].date).toLocaleDateString('zh-TW')+' · #'+x.rank+'　'+signed(x.value)+'</p>').join(''))
 }
-function settings(){modal('<h2>牌桌設定</h2><label>牌面提示 <select id="hintmode" onchange="db.hints=+this.value;save();if(active)render()">'+['經典模式','基本提示','新手模式'].map((n,i)=>'<option value='+i+(hints()===i?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small>基本提示標示豬、羊與變壓器。新手模式加上紅心分數及本墩暫估。長按牌面看說明。牌面為原始分值，全紅時豬羊反轉。</small><br><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰','固定大師'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。大師級需手動選擇，會推算缺門、模擬最多 64 組手牌，最後兩張窮舉符合缺門的分配及合法出牌。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
+function settings(){modal('<h2>牌桌設定</h2>'+trainingSettings()+'<label>牌面提示 <select id="hintmode" onchange="db.hints=+this.value;save();if(active)render()">'+['經典模式','基本提示','新手模式'].map((n,i)=>'<option value='+i+(hints()===i?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small>基本提示標示豬、羊與變壓器。新手模式加上紅心分數及本墩暫估。長按牌面看說明。牌面為原始分值，全紅時豬羊反轉。</small><br><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰','固定大師'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。大師級需手動選擇，會推算缺門、模擬最多 64 組手牌，最後兩張窮舉符合缺門的分配及合法出牌。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
 function download(name,str){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([str],{type:name.endsWith('json')?'application/json':'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function csv(){download('scores.csv','\ufeff時間,難度,你,阿岳,小夏,老林\n'+db.history.map(x=>[x.date,tier(x.level),...x.points].join(',')).join('\n'))}
 function validate(d){
+ if(![undefined,1,2,3,4].includes(d.training)||![undefined,false,true].includes(d.quizOn))throw Error()
+ if(d.recall!==undefined&&(!Array.isArray(d.recall)||d.recall.length!==4||d.recall.some(x=>!Array.isArray(x)||x.length!==2||x.some(n=>!Number.isSafeInteger(n)||n<0)||x[0]>x[1])))throw Error()
  if(d.exported!==undefined&&(!Number.isSafeInteger(d.exported)||d.exported<0||d.exported>d.history.length))throw Error()
  if(!d.g||!Array.isArray(d.g.t)||!Array.isArray(d.g.log))throw Error()
  if(![undefined,0,1,2].includes(d.hints)||![undefined,1,2,3].includes(d.level)||![undefined,0,1,2,3].includes(d.mode)||![undefined,true,false].includes(d.promoted)||d.version!==1||![300,650,1200].includes(d.speed)||typeof d.confirm!='boolean'||!Array.isArray(d.history))throw Error()
