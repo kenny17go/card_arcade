@@ -47,9 +47,14 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 .cup{border:1px solid #ffcf773f;background:#052e28;border-radius:16px;padding:10px 5px;margin:12px auto}.cup h3,.you{color:#ffdf91}.mini.table{min-height:132px;gap:6px}.mini.table .card{width:min(15vw,68px)}
 #game nav button{padding-inline:2px;font-size:14px}#panel h2{margin:6px 0}#panel nav{margin:10px 0}
 @media(max-width:370px){#game nav button{font-size:13px}#home{gap:6px}#round{font-size:12px}}
+#panel .tabs{gap:3px;margin:5px auto}#panel .tabs button{font-size:14px;padding:4px;min-height:39px}#panel .tabs [aria-pressed=true]{background:#ffe0a0;color:#153731;font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:9px 0}
+.metrics>div,.award,.plot,.compare{border-radius:12px;padding:9px;background:#052d2c}
+.metrics b{font-size:20px;color:#fff0c5;font-variant-numeric:tabular-nums}.plot svg,progress{display:block;width:100%;margin-top:8px}progress{height:8px;accent-color:#6ceab7}.compare{font-size:14px;line-height:1.8}.reminder{color:#ffe59e;font-size:14px;border-color:#ffcf76}
+@media(min-width:560px){.metrics{grid-template-columns:repeat(4,1fr)}}
 </style>
 <div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
-<div id="summary"></div><div id="options"></div>
+<div id="remind" hidden></div><div id="summary"></div><div id="options"></div>
 <button id="start" class="main" onclick="enter()"></button>
 <button id="series"></button><nav><button onclick="stats()">戰績</button><button onclick="settings()">設定與規則</button><button onclick="backup()">備份</button></nav></div>
 <main id="game" hidden>
@@ -57,7 +62,7 @@ section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1
 <section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div><div id="forecast" hidden></div></section>
 <div id="mine"></div><div class="hand" id="hand"></div><div id="action"></div>
 <nav><button id="last" onclick="lastTrick()">上一墩</button><button onclick="review()">牌譜</button><button onclick="stats()">戰績</button><button id="extra"></button></nav>
-</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.2</footer><div id="warn"></div>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.3</footer><div id="warn"></div>
 <dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
 <script>
 const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
@@ -114,8 +119,63 @@ function bot(g,level=db.level||1){
 }
 const key='local.gong.v1'
 let db={version:1,history:[],g:deal(shuffle(deck.slice())),speed:650,confirm:true},sel=null,timer,blocked=false
-try{let raw=localStorage.getItem(key);if(raw)db=JSON.parse(raw)}catch{blocked=true}
-function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db));$('save').textContent='已存於本機'}catch{$('warn').textContent='本機儲存失敗，請先匯出備份。'}}
+// Closed batches never change. Commit a new pointer only after writing every batch.
+const rootKey=key+'.13',alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+let pointer=null,batchId='',batchCount=0,historyRef=null
+function pack(r){
+ return [r.date,r.level||1,r.points,r.log.map(t=>t.map(c=>alphabet[c]).join('')).join('')]
+}
+function unpack([date,level,points,str]){
+ if(str.length!==65||!/^[A-Za-z0-9_-]+$/.test(str))throw Error()
+ return {date,level,points,log:str.match(/.{5}/g).map(t=>Array.from(t,c=>alphabet.indexOf(c)))}
+}
+const blockKey=(id,i)=>rootKey+'.'+id+'.'+i
+try{
+ pointer=localStorage.getItem(rootKey)
+ if(pointer){
+  const {id,count,state}=JSON.parse(pointer)
+  if(!Number.isSafeInteger(count)||count<0||count>10000)throw Error()
+  const history=[]
+  for(let i=0;i<count;i++){
+   let part=JSON.parse(localStorage.getItem(blockKey(id,i)))
+   if(part.length!==100)throw Error()
+   history.push(...part.map(unpack))
+  }
+  state.history=history.concat(state.history)
+  validate(state)
+  db=state;historyRef=db.history;batchId=id;batchCount=count
+ }else{
+  let raw=localStorage.getItem(key)
+  if(raw){let old=JSON.parse(raw);validate(old);db=old}
+ }
+}catch{blocked=true}
+function save(){
+ try{
+  if(blocked)throw Error()
+  if(localStorage.getItem(rootKey)!==pointer){$('save').textContent='尚未儲存';$('warn').textContent='其他視窗已更新進度。請先備份本頁，再重新載入。';return false}
+  const {history,...rest}=db,changed=historyRef!==history
+  const id=changed?Date.now().toString(36)+Math.random().toString(36).slice(2):batchId
+  const count=Math.floor(history.length/100)
+  let written=[]
+  try{
+   for(let i=changed?0:batchCount;i<count;i++){
+    let k=blockKey(id,i)
+    localStorage.setItem(k,JSON.stringify(history.slice(100*i,100*i+100).map(pack)))
+    written.push(k)
+   }
+   const data=JSON.stringify({id,count,state:{...rest,history:history.slice(count*100)}})
+   localStorage.setItem(rootKey,data);pointer=data
+  }catch(err){for(let k of written)localStorage.removeItem(k);throw err}
+  if(changed&&historyRef)for(let i=0;i<batchCount;i++)localStorage.removeItem(blockKey(batchId,i))
+  batchId=id;batchCount=count;historyRef=history
+  $('save').textContent='已存於本機';$('warn').textContent=''
+  return true
+ }catch{
+  $('save').textContent='尚未儲存'
+  $('warn').textContent=blocked?'無法讀取原存檔，已停止覆寫。請檢查瀏覽器儲存權限或還原備份。':'儲存失敗，請先匯出 JSON 備份，再檢查可用空間。'
+  return false
+ }
+}
 const hints=()=>db.hints??1
 const specials={36:'豬',22:'羊',8:'變壓器'}
 function badge(c){
@@ -236,7 +296,12 @@ function validateExtras(d){
 }
 
 function record(g){return {level:db.level||1,date:new Date().toISOString(),log:g.log,points:score(g.w).map(x=>x.v)}}
-function step(c){tone(c==null?630:345);let g=db.g;sel=null;if(c==null){take(g);if(g.log.length==13&&!db.practice)db.history.push(record(g))}else play(g,c);save();render();if(g.log.length==13)result()}
+let unlocked=[]
+function step(c){tone(c==null?630:345);let g=db.g;sel=null;if(c==null){take(g);if(g.log.length==13&&!db.practice){
+ const prior=medals()
+ db.history.push(record(g))
+ unlocked=medals().filter((x,i)=>x[2]>=x[3]&&prior[i][2]<x[3]).map(x=>x[0])
+ }}else play(g,c);save();render();if(g.log.length==13)result()}
 function choose(c){if(db.sound)soundInit();if(!db.confirm||sel===c)step(c);else{sel=c;render()}}
 function next(){if(db.practice){leavePractice();return}let g=db.g;if(g.log.length!=13)return;db.level=target();if(!db.mode&&db.level===2)db.promoted=true;db.g=deal(shuffle(deck.slice()),g.w.findIndex(a=>a.includes(36)));save();box.close();render()}
 let active=false,audioCtx
@@ -247,6 +312,7 @@ function tone(freq){
 }
 function soundInit(){try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch{}}
 function lobby(){
+ $('remind').innerHTML=remind();$('remind').hidden=!$('remind').innerHTML
  clearTimeout(timer);active=false;sel=null;$('home').hidden=false;$('game').hidden=true
  let g=db.g,end=g.log.length===13,busy=!end&&(g.t.length||g.log.length||db.started),a=db.history
  $('summary').textContent=busy?tier(db.level)+' · 第 '+(a.length+1)+' 局 · 第 '+(g.log.length+1)+' 墩':a.length?'共 '+a.length+' 局　第一名 '+a.filter(r=>place(r)===1).length+' 次　上局 '+signed(a.at(-1).points[0])+' 分':'台灣拱豬　·　單人對戰三位電腦'
@@ -299,7 +365,7 @@ function result(){
  modal('<h2>同牌練習 · '+signed(a[0].v)+' 分</h2><p>原局 '+signed(original)+' 分　差異 '+signed(a[0].v-original)+' 分<br>練習不列入戰績與積分賽。</p>'+breakdown(a)+'<nav><button onclick="practice()">再試一次</button><button onclick="leavePractice()">回正式進度</button></nav>');return
  }
  const ranking=c&&idx>=c.start&&idx<c.start+c.size?board(c):''
- modal((!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
+ modal((unlocked.length?'<p class="award">新勳章 · '+unlocked.join('、')+'</p>':'')+remind()+(!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
 function review(idx){let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+(!db.practice&&log.length===13?'<button onclick="practice('+(idx??db.history.length-1)+')">同牌重挑 · 不列入戰績</button><p>四家起手牌、首攻與難度相同，電腦可能改變出牌。</p>':'')+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
 function tier(k){return k===2?'挑戰':'標準'}
 function place(r){return 1+r.points.filter(x=>x>r.points[0]).length}
@@ -308,25 +374,83 @@ function target(){
  let a=db.history.filter(r=>r.level!==2).slice(-20)
  return db.promoted||a.length===20&&sum(a.map(place))<=44&&a.filter(r=>place(r)===1).length>=6?2:1
 }
-function report(a){
- let n=a.length;if(!n)return '尚無紀錄'
- let mine=a.map(r=>r.log.filter(([l,...t])=>winner(l,t)===0).flatMap(x=>x.slice(1)))
- let rate=c=>Math.round(100*mine.filter(h=>h.includes(c)).length/n)
- return n+' 局 · 平均第 '+(sum(a.map(place))/n).toFixed(2)+' 名 · 均分 '+(sum(a.map(r=>r.points[0]))/n).toFixed(1)+'<br>第一 '+a.filter(r=>place(r)===1).length+' 次 · 吃豬 '+rate(36)+'% · 吃羊 '+rate(22)+'%'
+// Derive metrics from formal rounds only. Reuse rows while the history is append-only.
+let metrics=[],source=null,span=20,filterLevel=0
+function analyse(r,i){
+ const cards=r.log.filter(([l,...t])=>winner(l,t)===0).flatMap(t=>t.slice(1))
+ const hearts=cards.filter(c=>c>=39).length,pig=cards.includes(36),sheep=cards.includes(22),trans=cards.includes(8)
+ const value=r.points[0],rank=place(r)
+ const solo=trans&&!pig&&!sheep&&!cards.some(c=>c>=42)
+ return {i,level:r.level||1,value,rank,pig,sheep,trans,gain:trans?(solo?50:value/2):0,full:hearts===13,clean:!pig&&!sheep&&!trans&&!cards.some(c=>c>=42)}
 }
-function progress(){
- return [1,2].map(k=>{
- let a=db.history.filter(r=>(r.level||1)===k)
- return '<p><b>'+tier(k)+' · 最近 20 局以內</b><br>'+report(a.slice(-20))+(a.length>20?'<br><small>前一段<br>'+report(a.slice(-40,-20))+'</small>':'')+'</p>'
- }).join('')
+function rows(){
+ if(source!==db.history||metrics.length>db.history.length){source=db.history;metrics=[]}
+ while(metrics.length<source.length)metrics.push(analyse(source[metrics.length],metrics.length))
+ return metrics
 }
-function stats(){let a=db.history,n=a.length,v=a.map(r=>r.points[0]),rank=a.map(r=>1+r.points.filter(x=>x>r.points[0]).length),count=k=>rank.filter(x=>x==k).length
-modal('<h2>個人戰績 · '+n+' 局</h2><button onclick="cupHistory()">積分賽紀錄</button>'+progress()+(n?'<b>第一名 '+(count(1)*100/n).toFixed(1)+'%　均分 '+(sum(v)/n).toFixed(1)+'　最高 '+Math.max(...v)+'</b><p>累計 '+sum(v)+' 分<br>'+[1,2,3,4].map(k=>k+' 名 '+count(k)+' 局').join('　')+'<br>同分並列，含並列第一。</p>'+a.map((r,i)=>'<p><button onclick="review('+i+')">第 '+(i+1)+' 局</button> '+tier(r.level)+' '+new Date(r.date).toLocaleDateString("zh-TW")+'　#'+rank[i]+'　'+signed(v[i])+'</p>').reverse().join(''):'完成一局後開始統計。'))}
+function streak(a,fn){let best=0,k=0;for(const r of a){k=fn(r)?k+1:0;best=Math.max(best,k)}return best}
+function medals(){
+ const a=rows(),count=f=>a.filter(f).length
+ return [
+ ['🐷 避豬高手','連續未吃豬',streak(a,r=>!r.pig),10],
+ ['🐑 牧羊達人','累計吃羊',count(r=>r.sheep),100],
+ ['❤️ 紅心霸主','收齊 13 張紅心',count(r=>r.full),1],
+ ['⚡ 電力十足','變壓器額外得分為正',count(r=>r.gain>0),1],
+ ['🛡️ 完美防守','未吃豬、羊、變壓器或有分紅心',count(r=>r.clean),1],
+ ['🔥 勢不可擋','連續第一名',streak(a,r=>r.rank===1),5],
+ ['🏆 挑戰王者','挑戰級第一名',count(r=>r.level===2&&r.rank===1),100],
+ ['👑 拱豬大師','完成正式局',a.length,1000],
+ ['💎 傳奇牌手','完成正式局',a.length,5000]]
+}
+function awards(){
+ const m=medals()
+ modal('<h2>成就勳章 · '+m.filter(x=>x[2]>=x[3]).length+' / 9</h2><small>所有正式局，含並列第一。連續紀錄取歷史最長。</small>'+m.map(([n,d,v,k])=>'<p class="award"><b>'+n+'</b>　'+(v>=k?'✓ 已達成':v+' / '+k)+'<br><small>'+d+' · 目標 '+k+' 局　紀錄 '+v+' 局</small><progress value="'+Math.min(k,v)+'" max="'+k+'"></progress></p>').join('')+'<button onclick="stats()">回戰績</button>')
+}
+function summaryOf(a){
+ const n=a.length,avg=f=>sum(a.map(f))/n,count=f=>a.filter(f).length,pct=f=>(100*count(f)/n).toFixed(1)+'%',mean=avg(x=>x.value),neg=a.filter(x=>x.value<0)
+ return {mean,rank:avg(x=>x.rank),first:pct(x=>x.rank===1),last:pct(x=>x.rank===4),pos:pct(x=>x.value>0),pig:pct(x=>x.pig),avoid:pct(x=>!x.pig),sheep:pct(x=>x.sheep),full:count(x=>x.full),gain:sum(a.map(x=>x.gain)),trans:count(x=>x.trans),sd:Math.sqrt(avg(x=>(x.value-mean)**2)),loss:neg.length?(sum(neg.map(x=>x.value))/neg.length).toFixed(1):'—',best:streak(a,x=>x.rank===1),total:sum(a.map(x=>x.value)),high:a.reduce((m,x)=>Math.max(m,x.value),-Infinity)}
+}
+function trend(a){
+ if(a.length<2)return '<p>再完成一局即可查看趨勢。</p>'
+ let win=a.length>=80?20:a.length>=40?10:a.length>=10?5:1,values=[],acc=0
+ for(let i=0;i<a.length;i++){
+  acc+=a[i].value
+  if(i>=win)acc-=a[i-win].value
+  if(i>=win-1)values.push(acc/win)
+ }
+ let lo=Math.min(0,...values),hi=Math.max(0,...values)
+ if(lo===hi){lo--;hi++}
+ let y=v=>10+83*(hi-v)/(hi-lo)
+ let pts=values.map((v,i)=>(44+262*i/(values.length-1)).toFixed(1)+','+y(v).toFixed(1)).join(' ')
+ return '<div class="plot"><b>'+win+' 局移動均分</b>　最近 '+values.at(-1).toFixed(1)+' 分<svg viewBox="0 0 320 119" role="img" aria-label="移動均分由 '+values[0].toFixed(1)+' 到 '+values.at(-1).toFixed(1)+' 分"><g fill="#d1e9df" font-size="11"><text x="1" y="14">'+hi.toFixed(1)+'</text><text x="1" y="97">'+lo.toFixed(1)+'</text><text x="44" y="115">第 '+(a[win-1].i+1)+' 局</text><text x="310" text-anchor="end" y="115">第 '+(a.at(-1).i+1)+' 局</text></g><path d="M44 '+y(0)+'H308" stroke="#99bcac" stroke-dasharray="4 4"/><polyline points="'+pts+'" stroke="#66ebc1" stroke-width="2.3" fill="none" stroke-linejoin="round"/><circle cx="306" cy="'+y(values.at(-1))+'" r="4" fill="#ffd477"/></svg></div>'
+}
+function filtered(){return rows().filter(x=>!filterLevel||x.level===filterLevel)}
+function stats(){
+ let all=filtered(),a=span?all.slice(-span):all,n=a.length
+ let buttons=(values,current,labels,prop)=>'<nav class="tabs">'+values.map((v,i)=>'<button aria-pressed="'+(v===current)+'" onclick="'+prop+'='+v+';stats()">'+labels[i]+'</button>').join('')+'</nav>'
+ let html='<h2>戰績中心</h2><nav><button onclick="awards()">勳章</button><button onclick="cupHistory()">積分賽</button><button onclick="backup()">備份</button></nav>'+buttons([0,1,2],filterLevel,['全難度','標準','挑戰'],'filterLevel')+buttons([20,50,100,0],span,['近 20','近 50','近 100','全部'],'span')
+ if(!n)return modal(html+'<p>此難度尚無正式戰績。練習不計入統計。</p>')
+ let m=summaryOf(a),vs=''
+ if(all.length>=40){
+ let b=summaryOf(all.slice(-40,-20)),c=summaryOf(all.slice(-20))
+ vs='<p class="compare">此難度最近 20 局與前 20 局<br>均分 '+b.mean.toFixed(1)+' → '+c.mean.toFixed(1)+'　平均名次 '+b.rank.toFixed(2)+' → '+c.rank.toFixed(2)+'</p>'
+ }
+ let grid=items=>'<div class="metrics">'+items.map(([l,v])=>'<div><small>'+l+'</small><br><b>'+v+'</b></div>').join('')+'</div>'
+ html+='<small>統計 '+n+' / '+all.length+' 局 · 含並列第一，練習除外</small>'+grid([['平均得分',m.mean.toFixed(1)],['平均名次',m.rank.toFixed(2)],['第一名',m.first],['第四名',m.last]])+trend(a)+vs+
+ grid([['吃豬率',m.pig],['避豬率',m.avoid],['搶羊率',m.sheep],['正分局',m.pos],['變壓器淨增減',signed(m.gain)],['吃變壓器',m.trans+' 局'],['全收紅心',m.full+' 局'],['最長連勝',m.best+' 局'],['負分局均分',m.loss],['得分標準差',m.sd.toFixed(1)],['累計得分',signed(m.total)],['單局最高',signed(m.high)]])+
+ '<p><small>變壓器淨增減只計加倍產生的差額，單吃計 +50。紅心全收時按變色後分數計算。</small></p><button class="main" onclick="historyPage(0)">歷史牌譜（'+all.length+'）</button>'
+ modal(html)
+}
+function historyPage(page){
+ const a=filtered().reverse(),pages=Math.ceil(a.length/25)
+ modal('<h2>正式牌譜 · '+(page+1)+' / '+pages+'</h2><nav><button onclick="stats()">戰績</button><button '+(!page?'disabled':'')+' onclick="historyPage('+(page-1)+')">較新</button><button '+(page+1>=pages?'disabled':'')+' onclick="historyPage('+(page+1)+')">較早</button></nav>'+a.slice(page*25,page*25+25).map(x=>'<p><button onclick="review('+x.i+')">第 '+(x.i+1)+' 局</button> '+tier(x.level)+' · '+new Date(db.history[x.i].date).toLocaleDateString('zh-TW')+' · #'+x.rank+'　'+signed(x.value)+'</p>').join(''))
+}
 function settings(){modal('<h2>牌桌設定</h2><label>牌面提示 <select id="hintmode" onchange="db.hints=+this.value;save();if(active)render()">'+['經典模式','基本提示','新手模式'].map((n,i)=>'<option value='+i+(hints()===i?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small>基本提示標示豬、羊與變壓器。新手模式加上紅心分數及本墩暫估。長按牌面看說明。牌面為原始分值，全紅時豬羊反轉。</small><br><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。挑戰會增加推演次數，並考慮排名。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
 function download(name,str){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([str],{type:name.endsWith('json')?'application/json':'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function csv(){download('scores.csv','\ufeff時間,難度,你,阿岳,小夏,老林\n'+db.history.map(x=>[x.date,tier(x.level),...x.points].join(',')).join('\n'))}
-function backup(){modal('<h2>本機資料</h2><p>換裝置或清除瀏覽資料前，請保存 JSON。內含正式牌局、積分賽、練習進度、設定和所有牌譜。CSV 僅供分析。</p><button onclick="download(\'gong.json\',JSON.stringify(db))">匯出 JSON</button> <button onclick="csv()">匯出 CSV</button><hr><button onclick="$(\'file\').click()">從 JSON 還原</button>')}
 function validate(d){
+ if(d.exported!==undefined&&(!Number.isSafeInteger(d.exported)||d.exported<0||d.exported>d.history.length))throw Error()
+ if(!d.g||!Array.isArray(d.g.t)||!Array.isArray(d.g.log))throw Error()
  if(![undefined,0,1,2].includes(d.hints)||![undefined,1,2].includes(d.level)||![undefined,0,1,2].includes(d.mode)||![undefined,true,false].includes(d.promoted)||d.version!==1||![300,650,1200].includes(d.speed)||typeof d.confirm!='boolean'||!Array.isArray(d.history))throw Error()
  const original=d.practice?.original
  if(d.practice){if(!original)throw Error();const tmp={...d,practice:null,g:original,level:d.practice.level};validate(tmp);d.practice.original=tmp.g;validateExtras(d);return}
@@ -342,9 +466,33 @@ function validate(d){
  for(let [l,...t] of g.log){if(l!==b.l)throw Error();t.forEach(add);take(b)}
  if(r){if(![undefined,1,2].includes(r.level)||b.log.length!=13||JSON.stringify(r.points)!=JSON.stringify(record(b).points)||new Date(r.date).toISOString()!==r.date)throw Error();first=b.w.findIndex(a=>a.includes(36))}
  else if(g.log.length==13){if(JSON.stringify(g.log)!=JSON.stringify(d.history.at(-1).log)||g.t.length||g.h.flat().length)throw Error();let w=names.map(()=>[]);for(let [l,...t] of g.log)w[winner(l,t)].push(...t);d.g={h:names.map(()=>[]),t:[],log:g.log,w,l:winner(g.log[12][0],g.log[12].slice(1)),forced:false}}
- else{if(g.t.length>4)throw Error();g.t.forEach(add);d.g=b}
+ else{if(g.t.length>4||g.l!==b.l)throw Error();g.t.forEach(add);d.g=b}
  }}
-$('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());validate(d);if(confirm('以備份的 '+d.history.length+' 局覆蓋本機戰績及進度？')){db=d;sel=null;save();lobby();box.close()}}catch{alert('備份內容有誤，保留原進度。')}e.target.value=''}
+function pending(){return db.history.length-(db.exported||0)}
+function remind(){return pending()>=50?'<button class="reminder" onclick="backup()">已有 '+pending()+' 局未匯出，點此備份</button>':''}
+function exportJSON(){
+ try{
+  const copy=structuredClone(db)
+  validate(copy)
+  copy.exported=copy.history.length
+  download('GongZhu-'+new Date().toISOString().slice(0,10)+'-'+copy.exported+'.json',JSON.stringify(copy))
+  db.exported=copy.exported;save()
+  $('notice').textContent='已通過牌譜及計分檢查，請確認下載完成並保存檔案。'
+ }catch{$('notice').textContent='檢查或下載失敗，原資料仍保留。請勿清除瀏覽器資料。'}
+}
+function backup(){
+ modal('<h2>備份與還原</h2><p>共 '+db.history.length+' 局 · '+pending()+' 局尚未匯出<br>每累積 50 局提醒一次。JSON 包含完整牌譜、設定、積分賽及練習進度。勳章與統計會從牌譜重算。</p><button class="main" onclick="exportJSON()">檢查並匯出 JSON</button> <button onclick="csv()">匯出 CSV</button><p id="notice" role="status"></p><hr><p>資料僅保存在本機。還原會取代現有進度，請先備份。CSV 僅供分析。</p><button onclick="$(&quot;file&quot;).click()">從 JSON 還原</button>')
+}
+$('file').onchange=async e=>{
+ try{
+  const d=JSON.parse(await e.target.files[0].text());validate(d)
+  if(!confirm('已核對牌譜與得分。以備份的 '+d.history.length+' 局取代本機 '+db.history.length+' 局及目前進度？'))return
+  const previous=db,wasBlocked=blocked
+  db=d;db.exported=db.history.length;blocked=false
+  if(!save()){db=previous;blocked=wasBlocked;alert('無法寫入，保留原進度。請確認可用空間或其他視窗。');return}
+  sel=null;unlocked=[];filterLevel=0;span=20;lobby();box.close()
+ }catch{alert('備份內容有誤，保留原進度。')}finally{e.target.value=''}
+}
 save();lobby()
 if(location.protocol!='file:')$('offline').textContent='準備離線快取中';if(location.protocol!='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='可離線').catch(()=>$('offline').textContent='尚未快取')
 </script></html>
