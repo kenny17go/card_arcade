@@ -1,0 +1,193 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=robots content=noindex><meta name=theme-color content="#092f30"><title>拱豬物語 · 私人牌桌</title>
+<script>if(location.protocol!='file:')document.write('<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="180.png"><link rel="icon" href="192.png">')</script>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:780px;background:#082b2d;color:#eff9f3;font:16px/1.55 system-ui;text-align:center;padding:10px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:5px}header{margin:5px 0 12px}b,h2,strong{color:#ffda8a}small,footer{color:#b5d6cf;font-size:13px}button,select{touch-action:manipulation;cursor:pointer;font:inherit;color:inherit;background:#18494a;border:1px solid #ffffff28;border-radius:10px;padding:9px}button:active,.main{background:#ffda8a;color:#172d2f}button:disabled{cursor:default}nav>*{flex:1}section{background:radial-gradient(ellipse,#166756,#0b443f);border:1px solid #53857a;border-radius:24px;padding:12px 6px;margin-bottom:10px}.row>div{flex:1;background:#00232666;border-radius:12px;padding:6px 0}.turn{outline:2px solid #ffda8a}.table{display:flex;align-items:center;justify-content:center;gap:7px;min-height:clamp(106px,20vh,170px)}.card{display:inline-flex;flex-direction:column;justify-content:space-between;align-items:flex-start;background:#fffcf2;color:#142c37;border:none;border-radius:7px;padding:5px;font:bold 21px/1.1 Georgia;height:81px;width:54px;box-shadow:0 3px 6px #001d2580}.card i{font:30px/1 Georgia;align-self:center}.red{color:#c63043}.hand{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}.hand .card{width:100%;height:clamp(65px,10vh,98px)}.hand :disabled{opacity:.4}.hand .pick{outline:3px solid #ffce60;transform:translateY(-6px)}dialog{width:min(96%,570px);background:#0c383a;color:white;border:1px solid #658e84;border-radius:16px;max-height:90dvh}dialog::backdrop{background:#001416bd}p{text-align:left}summary{cursor:pointer;padding:9px}hr{border:1px solid #ffffff18}footer{padding:12px}#action{min-height:46px}#warn{color:#ffb4aa}table{width:100%;font-size:14px}td{padding:5px 0;border-bottom:1px solid #ffffff18}label{display:block;margin:14px} @media(max-height:520px) and (orientation:landscape){body{max-width:none;padding:4px}section{float:left;width:48%;margin-right:2%}.hand{margin:6px 0}.hand .card{height:62px}header{margin:0 0 5px}footer{clear:both}.table{min-height:106px}button{padding:5px}}
+html{min-height:100%;background:radial-gradient(ellipse at 50% 20%,#10574b,#052b29 60%,#041b20);color-scheme:dark}
+body{background:none;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));touch-action:manipulation}
+[hidden]{display:none!important}
+#home{max-width:410px;margin:auto;min-height:85svh;display:flex;flex-direction:column;justify-content:center;gap:15px;padding:12px}
+#home img{width:clamp(122px,23svh,212px);border-radius:26%;border:3px solid #f8d88a;box-shadow:0 12px 35px #001e1e80;align-self:center}
+h1{font:900 clamp(36px,6svh,56px)/1.2 serif;letter-spacing:.12em;margin:0;color:#ffedbf;text-shadow:0 3px #84562a}
+#home strong{letter-spacing:.4em;font: bold 12px Georgia;letter-spacing:.42em}
+#summary{padding:12px;border-block:1px solid #ffdfa03d;color:#d3efe4;font-size:15px}
+button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-height:44px;background:#10453e;border-color:#94c7ac4a}
+.main{background:linear-gradient(#ffe8a4,#eeb55e);border:1px solid #fff1bf;color:#382710;font-weight:800;box-shadow:0 4px #805224}
+#start{font-size:20px;min-height:54px}
+#options{display:flex;gap:6px}#options button{flex:1}
+#options [aria-pressed=true]{border-color:#ffd67a;color:#ffe0a0;background:#296255}
+section{background:radial-gradient(ellipse,#19775b,#0b5446 73%,#083f37);border:1px solid #dcb573;box-shadow:inset 0 0 0 4px #0b4239,inset 0 0 0 5px #ffe69b55;padding:13px 10px}
+.row>div{min-width:0;overflow-wrap:anywhere;font-size:15px}
+.table{min-height:clamp(130px,24svh,240px);gap:12px}
+.table .card{width:clamp(48px,15vw,86px);height:clamp(76px,21vw,122px);font-size:25px}
+.table .card i{font-size:38px}
+.card{background:linear-gradient(135deg,#fff,#fff6de);padding:5px 6px;font-size:clamp(21px,5vw,30px)}
+.card i{font-size:clamp(28px,7vw,42px)}
+.hand{gap:7px;min-height:clamp(75px,11svh,108px)}
+.hand .card{height:clamp(75px,11svh,108px)}
+.hand .card:disabled{opacity:.59}
+.hand .pick{box-shadow:0 0 16px #ffd37d88}
+#action{min-height:56px}#action button{min-width:38%}
+#status{font-weight:700;color:#fff0c2}
+@media(prefers-reduced-motion:no-preference){.table>div:last-child{animation:deal .16s ease-out}@keyframes deal{from{transform:translateY(-9px);opacity:.4}}}
+@media(max-height:720px){.table{min-height:115px}.hand .card{height:68px}header{margin:0 0 6px}footer{padding:5px}.hand{gap:5px;margin:9px 0}.table .card{height:75px}#home{gap:10px}}
+@media(max-height:520px) and (orientation:landscape){body{padding-block:4px}.hand .card{height:60px;font-size:20px}.hand .card i{font-size:27px}.hand{min-height:60px}#action{min-height:48px}.row>div{font-size:13px}.row small{font-size:11px}#home{display:grid;grid-template-columns:32% 1fr;max-width:700px;gap:7px}#home img{grid-row:1/7;width:95%}#home>*:not(img){grid-column:2}#summary{padding:3px}#start{min-height:44px}#home nav{font-size:14px}}
+@media(max-height:630px) and (orientation:portrait){.table{min-height:96px}.table .card{height:63px;font-size:19px}.table .card i{font-size:26px}section{padding:8px;margin-bottom:4px}.row>div{padding:2px 0}.hand .card{height:61px}#action{min-height:49px}body{padding-block:4px}#home{padding:2px}}
+@media(max-height:520px) and (orientation:landscape){.table{gap:4px}.table .card{width:48px}footer{padding:2px}}
+</style>
+<div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
+<div id="summary"></div><div id="options"></div>
+<button id="start" class="main" onclick="enter()"></button>
+<nav><button onclick="stats()">戰績</button><button onclick="settings()">設定與規則</button><button onclick="backup()">備份</button></nav></div>
+<main id="game" hidden>
+<header><button onclick="lobby()">‹ 首頁</button><small id="round"></small><button onclick="settings()">設定與規則</button></header>
+<section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div></section>
+<div id="mine"></div><div class="hand" id="hand"></div><div id="action"></div>
+<nav><button onclick="review()">看牌譜</button><button onclick="stats()">戰績</button><button onclick="backup()">備份還原</button></nav>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.0</footer><div id="warn"></div>
+<dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
+<script>
+const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
+function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function deal(d,first){let h=names.map((_,i)=>d.slice(i*13,i*13+13).sort((a,b)=>a-b));return {h,l:first??h.findIndex(a=>a.includes(0)),forced:first==null,t:[],log:[],w:names.map(()=>[])}}
+function legal(g){let a=g.h[(g.l+g.t.length)%4];if(!g.t.length)return g.forced?[0]:a;let f=a.filter(c=>s(c)==s(g.t[0]));return f.length?f:a}
+function winner(l,t){let high=Math.max(...t.filter(c=>s(c)==s(t[0])));return (l+t.indexOf(high))%4}
+function play(g,c){let a=g.h[(g.l+g.t.length)%4];a.splice(a.indexOf(c),1);g.t.push(c);g.forced=false}
+function take(g){let i=winner(g.l,g.t);g.log.push([g.l,...g.t]);g.w[i].push(...g.t);g.l=i;g.t=[]}
+function score(w){
+ let flip=w.some(a=>a.filter(c=>c>=39).length==13)
+ return w.map(a=>{
+ let hearts=a.filter(c=>c>=39),h=hearts.length==13?200:-sum(hearts.map(c=>c<42?0:Math.max(10,(c-46)*10))),p=a.includes(36)?flip?100:-100:0,j=a.includes(22)?flip?-100:100:0,m=a.includes(8),v=h+p+j,solo=m&&!p&&!j&&!h
+ return {v:solo?50:m?2*v:v,h,p,j,m:solo?'單吃 +50':m?'×2':'—',n:hearts.length}
+ })}
+ // Sample hidden hands consistent with exposed void suits.
+function bot(g,level=db.level||1){
+ let opts=legal(g);if(opts.length==1)return opts[0]
+ let me=(g.l+g.t.length)%4,other=names.map((_,i)=>i).filter(i=>i!=me),pool=deck.filter(c=>!g.h[me].includes(c)&&!g.t.includes(c)&&!g.w.some(a=>a.includes(c))),voids=names.map(()=>new Set)
+ for(let [l,...a] of g.log.concat([[g.l,...g.t]]))a.forEach((c,k)=>{if(s(c)!=s(a[0]))voids[(l+k)%4].add(s(c))})
+ let values=opts.map(()=>0),samples=0
+ if(level===2){
+ let t=g.t, high=Math.max(...t.filter(c=>s(c)==s(t[0])))
+ if(opts.includes(36)&&t.length&&(s(t[0])!==2||high>36)&&!g.w[me].includes(8)&&g.w[me].filter(c=>c>=39).length<8)return 36
+ if(t.length===3&&opts.includes(22)&&s(t[0])===1&&high<22&&!t.includes(36))return 22
+ for(let [k,x] of opts.entries()){
+ let wins=!t.length||s(x)===s(t[0])&&x>high
+ let pigRisk=pool.includes(36)&&t.length<3&&wins&&x>=37&&x<=38
+ let voidDiscard=t.length&&s(x)!==s(t[0])
+ values[k]=36*((pigRisk?-28:0)+(voidDiscard&&x===22?-60:0)+(voidDiscard&&x>=47?10:0)+(voidDiscard&&(x===37||x===38)&&pool.includes(36)?14:0)+(wins&&x===36?-65:0))
+ }
+ }
+ for(let z=0;z<100&&samples<(level===2?36:24);z++){
+ let h=names.map(()=>[]);h[me]=g.h[me];shuffle(pool)
+ for(let c of pool.slice().sort((a,b)=>other.reduce((v,i)=>v+Number(voids[i].has(s(b)))-Number(voids[i].has(s(a))),0))){
+ let i=shuffle(other).find(i=>h[i].length<g.h[i].length&&!voids[i].has(s(c)));if(i===undefined)break;h[i].push(c)}
+ if(h.flat().length!=pool.length+h[me].length)continue
+ samples++
+ opts.forEach((c,k)=>{
+ let r={l:g.l,h:h.map(a=>a.slice()),t:g.t.slice(),w:g.w.map(a=>a.slice()),log:[]};play(r,c)
+ while(true){
+ if(r.t.length==4)take(r)
+ if(!r.h[r.l].length&&!r.t.length)break
+ let a=legal(r),t=r.t,high=Math.max(...t.filter(x=>s(x)==s(t[0]))),good=t.includes(22)&&!t.includes(36)&&!t.some(x=>x>=42)
+ function weight(x){let wins=s(x)==s(t[0])&&x>high
+ if(!t.length)return -x%13-(x==36?50:0)+Math.random()*9
+ if(!wins)return (x==36?100:x==22?-100:x>=42?26:0)+x%13
+ return (good||x==22?45:-20)-(x==36?100:0)+(t.length==3?1:-1)*(x%13)}
+ play(r,a.map(x=>[x,weight(x)]).sort((u,v)=>v[1]-u[1])[0][0])
+ }
+ let v=score(r.w).map(x=>x.v);values[k]+=(level===2?other.reduce((p,i)=>p+Math.sign(v[me]-v[i])*3,0):0)+v[me]-.32*Math.max(...other.map(i=>v[i]))
+ })}
+ return opts[values.indexOf(Math.max(...values))]
+}
+const key='local.gong.v1'
+let db={version:1,history:[],g:deal(shuffle(deck.slice())),speed:650,confirm:true},sel=null,timer,blocked=false
+try{let raw=localStorage.getItem(key);if(raw)db=JSON.parse(raw)}catch{blocked=true}
+function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db));$('save').textContent='已存於本機'}catch{$('warn').textContent='本機儲存失敗，請先匯出備份。'}}
+function card(c,attr=''){return '<button class="card '+([1,3].includes(s(c))?'red ':'')+(sel===c?'pick':'')+'" '+attr+'>'+face(c).slice(1)+'<i>'+face(c)[0]+'</i></button>'}
+function record(g){return {level:db.level||1,date:new Date().toISOString(),log:g.log,points:score(g.w).map(x=>x.v)}}
+function step(c){tone(c==null?630:345);let g=db.g;sel=null;if(c==null){take(g);if(g.log.length==13)db.history.push(record(g))}else play(g,c);save();render();if(g.log.length==13)result()}
+function choose(c){if(db.sound)soundInit();if(!db.confirm||sel===c)step(c);else{sel=c;render()}}
+function next(){let g=db.g;if(g.log.length!=13)return;db.level=target();if(!db.mode&&db.level===2)db.promoted=true;db.g=deal(shuffle(deck.slice()),g.w.findIndex(a=>a.includes(36)));save();box.close();render()}
+let active=false,audioCtx
+function tone(freq){
+ if(!db.sound||!audioCtx)return
+ try{let o=audioCtx.createOscillator(),v=audioCtx.createGain(),t=audioCtx.currentTime
+ o.frequency.value=freq;o.connect(v);v.connect(audioCtx.destination);v.gain.setValueAtTime(.04,t);v.gain.exponentialRampToValueAtTime(.001,t+.13);o.start();o.stop(t+.14)}catch{}
+}
+function soundInit(){try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch{}}
+function lobby(){
+ clearTimeout(timer);active=false;sel=null;$('home').hidden=false;$('game').hidden=true
+ let g=db.g,end=g.log.length===13,busy=!end&&(g.t.length||g.log.length||db.started),a=db.history
+ $('summary').textContent=busy?tier(db.level)+' · 第 '+(a.length+1)+' 局 · 第 '+(g.log.length+1)+' 墩':a.length?'共 '+a.length+' 局　第一名 '+a.filter(r=>place(r)===1).length+' 次　上局 '+signed(a.at(-1).points[0])+' 分':'台灣拱豬　·　單人對戰三位電腦'
+ $('options').innerHTML=busy?'<small style="margin:auto">進度已保留，設定可調整下局難度</small>':['自動升級','標準','挑戰'].map((n,i)=>'<button aria-pressed="'+((db.mode||0)===i)+'" onclick="db.mode='+i+';save();lobby()">'+n+'</button>').join('')
+ $('start').textContent=busy?'繼續牌局':end?'開始下一局':'開始牌局'
+}
+function enter(){
+ active=true;$('home').hidden=true;$('game').hidden=false
+ if(db.sound)soundInit()
+ let g=db.g
+ if(g.log.length===13){db.started=true;next();return}
+ if(!db.started&&!g.t.length&&!g.log.length)db.level=target()
+ db.started=true;save();render()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(active)render()})
+function render(){
+ if(!active){lobby();return}
+ clearTimeout(timer)
+ let g=db.g,t=g.t,done=g.log.length==13,full=t.length==4,i=done||full?-1:(g.l+t.length)%4,sc=score(g.w)
+ $('round').textContent='第 '+(db.history.length+Number(!done))+' 局 · '+Math.min(13,g.log.length+1)+'/13 墩'
+ $('players').innerHTML=names.map((n,k)=>'<div class="'+(k==i?'turn':'')+'">'+n+' <b>'+signed(sc[k].v)+'</b><br><small>♥'+sc[k].n+' '+[36,22,8].filter(c=>g.w[k].includes(c)).map(face).join('')+'</small></div>').join('')
+ $('desk').innerHTML=t.map((c,k)=>'<div><small>'+names[(g.l+k)%4]+'</small><br>'+card(c,'disabled')+'</div>').join('')||'<small>'+(done?'本局結束':names[g.l]+' 領出')+'</small>'
+ $('status').textContent=done?'已記錄戰績':full?names[winner(g.l,t)]+' 收下這墩':i?names[i]+' 正在思考…':g.forced?'請先出 ♣2':!t.length?'你領出':legal(g).some(c=>s(c)==s(t[0]))?'請跟出 '+face(t[0])[0]:'缺門，可墊任一張'
+ $('mine').innerHTML='<b>'+tier(db.level)+'</b>　手牌 <small>'+g.h[0].length+' 張 ・ 桌上顯示暫計分</small>'
+ $('hand').innerHTML=g.h[0].map(c=>card(c,i===0&&legal(g).includes(c)?'onclick="choose('+c+')"':'disabled')).join('')
+ $('action').innerHTML=done?'<button onclick="result()">計分明細</button> <button class=main onclick="next()">下一局</button>':i==0&&db.confirm?sel===null?'<small>選牌後再點一次出牌</small>':'<button class=main onclick="step('+sel+')">出 '+face(sel)+'</button>':''
+ if(!document.hidden&&!box.open&&!done&&(full||i>0))timer=setTimeout(()=>step(full?null:bot(g)),full?db.speed+650:db.speed)
+}
+function modal(html){clearTimeout(timer);$('panel').innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
+box.onclose=render
+function result(){let a=score(db.g.w);modal((!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table><p>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</p><button onclick="review()">看牌譜</button> <button class=main onclick="next()">下一局</button>')}
+function review(idx){let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
+function tier(k){return k===2?'挑戰':'標準'}
+function place(r){return 1+r.points.filter(x=>x>r.points[0]).length}
+function target(){
+ if(db.mode===1||db.mode===2)return db.mode
+ let a=db.history.filter(r=>r.level!==2).slice(-20)
+ return db.promoted||a.length===20&&sum(a.map(place))<=44&&a.filter(r=>place(r)===1).length>=6?2:1
+}
+function report(a){
+ let n=a.length;if(!n)return '尚無紀錄'
+ let mine=a.map(r=>r.log.filter(([l,...t])=>winner(l,t)===0).flatMap(x=>x.slice(1)))
+ let rate=c=>Math.round(100*mine.filter(h=>h.includes(c)).length/n)
+ return n+' 局 · 平均第 '+(sum(a.map(place))/n).toFixed(2)+' 名 · 均分 '+(sum(a.map(r=>r.points[0]))/n).toFixed(1)+'<br>第一 '+a.filter(r=>place(r)===1).length+' 次 · 吃豬 '+rate(36)+'% · 吃羊 '+rate(22)+'%'
+}
+function progress(){
+ return [1,2].map(k=>{
+ let a=db.history.filter(r=>(r.level||1)===k)
+ return '<p><b>'+tier(k)+' · 最近 20 局以內</b><br>'+report(a.slice(-20))+(a.length>20?'<br><small>前一段<br>'+report(a.slice(-40,-20))+'</small>':'')+'</p>'
+ }).join('')
+}
+function stats(){let a=db.history,n=a.length,v=a.map(r=>r.points[0]),rank=a.map(r=>1+r.points.filter(x=>x>r.points[0]).length),count=k=>rank.filter(x=>x==k).length
+modal('<h2>個人戰績 · '+n+' 局</h2>'+progress()+(n?'<b>第一名 '+(count(1)*100/n).toFixed(1)+'%　均分 '+(sum(v)/n).toFixed(1)+'　最高 '+Math.max(...v)+'</b><p>累計 '+sum(v)+' 分<br>'+[1,2,3,4].map(k=>k+' 名 '+count(k)+' 局').join('　')+'<br>同分並列，含並列第一。</p>'+a.map((r,i)=>'<p><button onclick="review('+i+')">第 '+(i+1)+' 局</button> '+tier(r.level)+' '+new Date(r.date).toLocaleDateString("zh-TW")+'　#'+rank[i]+'　'+signed(v[i])+'</p>').reverse().join(''):'完成一局後開始統計。'))}
+function settings(){modal('<h2>牌桌設定</h2><label><input type=checkbox '+(db.sound?'checked':'')+' onchange="db.sound=this.checked;if(db.sound){soundInit();tone(530)}save()"> 出牌音效</label><label>下局起 <select onchange="db.mode=+this.value;save()">'+['自動升級','固定標準','固定挑戰'].map((x,i)=>'<option value='+i+((db.mode||0)===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label><p>自動模式採計最近 20 局標準戰績，平均名次 2.20 以內且至少 6 次第一，下一局升至挑戰，之後不自動降級。舊版戰績計入標準。挑戰會增加推演次數，並考慮排名。</p><label>出牌速度 <select onchange="db.speed=+this.value;save()">'+[300,650,1200].map((x,i)=>'<option value='+x+(db.speed==x?' selected':'')+'>'+['快','標準','慢'][i]+'</option>').join('')+'</select></label><label><input type=checkbox '+(db.confirm?'checked':'')+' onchange="db.confirm=this.checked;sel=null;save()"> 二次點選確認出牌</label><p>首局 ♣2 先出，往後由吃豬者領出。依上方座次向右輪流，必須跟花色，缺門可墊牌。同花色最大者收牌並領下一墩。</p><p>♠Q −100，♦J +100。♥A、K、Q、J 分別扣 50、40、30、20，♥5～10 各扣 10，♥2～4 零分。收齊 13 張紅心改得 200，全桌豬羊正負互換。</p><p>♣10 使總分加倍，只拿到這張分牌得 50。無亮牌。每局獨立排名，高分勝。</p>')}
+function download(name,str){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([str],{type:name.endsWith('json')?'application/json':'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function csv(){download('scores.csv','\ufeff時間,難度,你,阿岳,小夏,老林\n'+db.history.map(x=>[x.date,tier(x.level),...x.points].join(',')).join('\n'))}
+function backup(){modal('<h2>本機資料</h2><p>換裝置或清除瀏覽資料前，請保存 JSON。內含目前牌局、設定和所有牌譜。CSV 僅供分析。</p><button onclick="download(\'gong.json\',JSON.stringify(db))">匯出 JSON</button> <button onclick="csv()">匯出 CSV</button><hr><button onclick="$(\'file\').click()">從 JSON 還原</button>')}
+function validate(d){
+ if(![undefined,1,2].includes(d.level)||![undefined,0,1,2].includes(d.mode)||![undefined,true,false].includes(d.promoted)||d.version!==1||![300,650,1200].includes(d.speed)||typeof d.confirm!='boolean'||!Array.isArray(d.history))throw Error()
+ let first
+ for(let r of [...d.history,null]){
+ let g=r||d.g,h=r?names.map(()=>[]):structuredClone(g.h)
+ if(!r)g.t.forEach((c,k)=>h[(g.l+k)%4].push(c))
+ for(let [l,...t] of g.log){if(t.length!=4)throw Error();t.forEach((c,k)=>h[(l+k)%4].push(c))}
+ if(h.length!=4||h.some(a=>a.length!=13)||!deck.every(c=>h.flat().includes(c)))throw Error()
+ let b=deal(h.flat(),!r&&g.log.length==13?g.log[0][0]:first)
+ function add(c){if(!legal(b).includes(c))throw Error();play(b,c)}
+ for(let [l,...t] of g.log){if(l!==b.l)throw Error();t.forEach(add);take(b)}
+ if(r){if(![undefined,1,2].includes(r.level)||b.log.length!=13||JSON.stringify(r.points)!=JSON.stringify(record(b).points)||new Date(r.date).toISOString()!==r.date)throw Error();first=b.w.findIndex(a=>a.includes(36))}
+ else if(g.log.length==13){if(JSON.stringify(g.log)!=JSON.stringify(d.history.at(-1).log)||g.t.length||g.h.flat().length)throw Error();let w=names.map(()=>[]);for(let [l,...t] of g.log)w[winner(l,t)].push(...t);d.g={h:names.map(()=>[]),t:[],log:g.log,w,l:winner(g.log[12][0],g.log[12].slice(1)),forced:false}}
+ else{if(g.t.length>4)throw Error();g.t.forEach(add);d.g=b}
+ }}
+$('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());validate(d);if(confirm('以備份的 '+d.history.length+' 局覆蓋本機戰績及進度？')){db=d;sel=null;save();lobby();box.close()}}catch{alert('備份內容有誤，保留原進度。')}e.target.value=''}
+save();lobby()
+if(location.protocol!='file:')$('offline').textContent='準備離線快取中';if(location.protocol!='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='可離線').catch(()=>$('offline').textContent='尚未快取')
+</script></html>
