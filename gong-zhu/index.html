@@ -67,6 +67,8 @@ dialog.testing::backdrop{background:#062c2a}
 @media(max-width:365px){#memory{font-size:12px}#mineRow{font-size:14px;gap:4px}#mineRow small{font-size:11px}}
 @media(max-height:520px) and (orientation:landscape){#game:has(#memory:not([hidden])) #memory{float:left;clear:left;width:48%;font-size:12px}#game:has(#memory:not([hidden])) section{margin-bottom:3px}#mineRow small{font-size:11px}}
 @media(max-height:660px) and (orientation:portrait){#game:has(#memory:not([hidden])) #desk{min-height:92px}#memory .keystrip span{padding:1px}#memory{line-height:1.35}}
+dialog:has(.watch){width:min(96%,540px);padding:12px}.watch nav button{padding:5px 2px;font-size:15px}.watch p{text-align:center;margin:10px 0;min-height:2.9em}.four,.before{display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}.four small{font-size:12px}.before{grid-template-columns:repeat(5,1fr);min-height:120px;align-content:start;margin-top:6px}.demoCard{display:grid;place-items:center;background:#fff9e6;color:#10232f;border:2px solid transparent;border-radius:7px;font:bold 18px Georgia;height:36px}.four .demoCard{height:64px;font-size:23px}.demoCard.hot{color:#ba2d3d}.demoCard.dim{opacity:.52}.demoCard.pickDemo{background:#ffe3a2;border-color:#edac38;box-shadow:0 0 0 1px #ffdf8a}.watch select{padding:4px}
+@media(max-height:500px) and (orientation:landscape){dialog:has(.watch){width:96%}.watch{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;align-items:center}.watch>*:nth-child(-n+4){grid-column:1}.watch>*:nth-child(n+5){grid-column:2}.watch>*:nth-child(5){grid-row:1}.watch .before{grid-row:2/4;min-height:0}.watch>*:nth-child(7){grid-row:4}.watch nav:nth-child(8){grid-column:1;grid-row:5}.watch nav:last-child{grid-row:5}.watch p,.watch nav{margin:0!important}.watch nav button{font-size:13px}}
 </style>
 <div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
 <div id="remind" hidden></div><div id="summary"></div><div id="options"></div>
@@ -77,7 +79,7 @@ dialog.testing::backdrop{background:#062c2a}
 <section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div><div id="forecast" hidden></div></section>
 <div id="memory" hidden></div><div id="mineRow"><div id="mine"></div><button hidden id="notes" onclick="showNotes()">詳解</button></div><div class="hand" id="hand"></div><div id="action"></div>
 <nav><button id="last" onclick="lastTrick()">上一墩</button><button onclick="review()">牌譜</button><button onclick="stats()">戰績</button><button id="extra"></button></nav>
-</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.5</footer><div id="warn"></div>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.6</footer><div id="warn"></div>
 <dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
 <script>
 const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
@@ -564,8 +566,103 @@ function render(){
  if(!document.hidden&&!box.open&&!done&&(full||i>0))timer=setTimeout(()=>step(full?null:bot(g)),full?db.speed+650:db.speed)
 }
 function modal(html){clearTimeout(timer);$('panel').innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
-box.onclose=()=>{currentQuiz=null;box.classList.remove("testing");render()}
-function compareMaster(index){
+box.onclose=()=>{stopShow();theatre=null;currentQuiz=null;box.classList.remove("testing");render()}
+// The simulator owns a new game state. Only the original hands, leader and opponent level are reused.
+function* simulateMaster(record,index){
+ const g=initial(record,index),frames=[]
+ for(let n=0;n<13;n++){
+  const hand=g.h[0].slice(),l=g.l,at=(4-l)%4
+  let options,context
+  for(let j=0;j<4;j++){
+   const seat=(l+j)%4,legalNow=legal(g)
+   if(!seat){options=legalNow.slice();context=g.t.slice()}
+   const x=bot(g,seat?(record.level||1):3)
+   if(!legalNow.includes(x))throw Error('Illegal simulated play')
+   play(g,x)
+   yield
+  }
+  const cards=g.t.slice(),before=score(g.w)
+  take(g)
+  const after=score(g.w)
+  frames.push({hand,l,at,cards,options,context,win:g.l,after,change:after[g.l].v-before[g.l].v})
+ }
+ return {frames,points:score(g.w).map(x=>x.v)}
+}
+let theatre=null,clock=null
+function stopShow(){
+ clearTimeout(clock)
+ if(theatre){theatre.auto=false;theatre.job=null}
+}
+function watchGame(index){
+ const r=db.history[index]
+ if(!r||r.log.length!==13)return
+ modal('<h2>大師完整代打</h2><p>正在用原局的四手牌重新對戰…</p><progress id="simBar" max="52" value="0"></progress>')
+ const w=theatre={index,r,runs:[],run:0,pos:0,speed:1250,auto:false}
+ runBatch(w,1)
+}
+function runBatch(w,total){
+ if(w!==theatre||w.job)return
+ stopShow()
+ if(total>1)modal('<h2>同牌模擬</h2><p id="simStatus"></p><progress id="simBar" max="'+(52*total)+'"></progress><button onclick="stopShow();showScore()">停止並看已完成的結果</button>')
+ const token=w.job={},tick=()=>{
+  if(!box.open||w!==theatre||w.job!==token)return
+  let start=performance.now()
+  try{
+   do{
+    if(!w.gen){w.gen=simulateMaster(w.r,w.index);w.step=0}
+    const next=w.gen.next()
+    if(next.done){w.runs.push(next.value);w.gen=null;w.step=0}
+    else w.step++
+    if(w.runs.length>=total){
+     w.job=null
+     if(total===1)drawShow();else showScore()
+     return
+    }
+   }while(performance.now()-start<14)
+   $('simBar').value=w.runs.length*52+w.step
+   if($('simStatus'))$('simStatus').textContent='已完成 '+w.runs.length+' / '+total+' 局，關閉可取消。'
+   clock=setTimeout(tick,5)
+  }catch(e){stopShow();modal('<p>模擬中斷，原牌譜與戰績已保留。</p>');console.error(e)}
+ }
+ clock=setTimeout(tick,10)
+}
+const showNames=['大師',...names.slice(1)]
+function demoCard(x,cls=''){
+ return '<span class="demoCard '+([1,3].includes(s(x))?'hot ':'')+cls+'">'+face(x)+'</span>'
+}
+function drawShow(){
+ clearTimeout(clock)
+ const w=theatre
+ if(!w||!box.open)return
+ const f=w.runs[w.run].frames[w.pos],chosen=f.cards[f.at],lead=f.context[0]
+ const rule=!f.context.length?'大師領出':f.options.length===1?'只有一張可出':s(lead)!==s(chosen)?'缺門，可自由墊牌':'必須跟出 '+face(lead)[0]
+ const played=f.cards.map((x,j)=>'<div><small>'+showNames[(f.l+j)%4]+(j===0?'先出':'')+'</small>'+demoCard(x,j===f.at?'pickDemo':'')+'</div>').join('')
+ const notes=chosen===36&&f.win!==0?'豬由 '+showNames[f.win]+' 收下。':f.cards.includes(22)&&f.win===0?'大師拿到羊。':f.cards.includes(8)?'變壓器由 '+showNames[f.win]+' 收下。':f.options.length>1&&f.context.length?(winner(f.l,[...f.context,chosen])===0?'這張牌出手時暫居最大。':'出手時由別家領先。'):''
+ const html='<div class="watch"><small>原第 '+(w.index+1)+' 局 · 對手 '+tier(w.r.level)+' · 模擬 '+(w.run+1)+'</small><h2>第 '+(w.pos+1)+' / 13 墩</h2><div class="four">'+played+'</div><p><b>'+showNames[f.win]+' 收牌　'+signed(f.change)+' 分</b>　大師累計 '+signed(f.after[0].v)+' 分</p><small>大師出牌前的手牌 · 金框為本次出牌</small><div class="before">'+f.hand.map(x=>demoCard(x,x===chosen?'pickDemo':f.options.includes(x)?'':'dim')).join('')+'</div><p>'+rule+'。'+notes+'</p><nav><button '+(!w.pos?'disabled':'')+' onclick="jumpShow(-1)">上一墩</button><button class="main" id="autoShow" onclick="toggleShow()">'+(w.auto?'暫停':w.pos===12?'重播':'自動播放')+'</button><button onclick="jumpShow(1)">'+(w.pos===12?'結算':'下一墩')+'</button></nav><nav><select aria-label="播放速度" onchange="theatre.speed=+this.value;drawShow()">'+[2200,1250,600].map((ms,i)=>'<option value="'+ms+'" '+(w.speed===ms?'selected':'')+'>'+['慢速','標準','快速'][i]+'</option>').join('')+'</select><button onclick="showScore()">比較得分</button><button onclick="review('+w.index+')">原牌譜</button></nav></div>'
+ $('panel').innerHTML=html
+ if(w.auto)clock=setTimeout(()=>{if(!w.auto||!box.open)return;if(w.pos===12)showScore();else{w.pos++;drawShow()}},w.speed)
+}
+function jumpShow(delta){stopShow();if(theatre.pos+delta>12)return showScore();theatre.pos=Math.max(0,theatre.pos+delta);drawShow()}
+function toggleShow(){
+ let w=theatre
+ if(!w.auto&&w.pos===12)w.pos=0
+ w.auto=!w.auto;drawShow()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&theatre?.auto){stopShow();drawShow()}})
+function showScore(){
+ stopShow()
+ const w=theatre,r=w.r,run=w.runs[w.run],vals=w.runs.map(x=>x.points[0]),avg=sum(vals)/vals.length
+ const piles=names.map(()=>[])
+ for(let [l,...cards] of r.log)piles[winner(l,cards)].push(...cards)
+ const a=score(piles)[0],b=run.frames[12].after[0]
+ const row=(name,x,y)=>'<tr><td>'+name+'<td>'+x+'<td>'+y+'</tr>'
+ const table='<table><tr><th>項目<th>你 · 原局<th>大師 #'+(w.run+1)+'</tr>'+row('得分',signed(a.v),signed(b.v))+row('名次',place(r),place(run))+row('豬 ♠Q',a.p||'—',b.p||'—')+row('羊 ♦J',a.j||'—',b.j||'—')+row('紅心',a.h,b.h)+row('變壓器',a.m,b.m)+'</table>'
+ modal('<h2>同牌得分比較</h2>'+table+'<p>這次大師比你'+(b.v===a.v?'得分相同':(b.v>a.v?'多 ':'少 ')+Math.abs(b.v-a.v)+' 分')+'。</p><button onclick="theatre.pos=0;drawShow();box.scrollTop=0">重看這局</button> <button onclick="compareMaster('+w.index+')">逐墩分析</button><hr>'+
+ (vals.length>1?'<b>'+vals.length+' 次均分 '+avg.toFixed(1)+' · 最高 '+Math.max(...vals)+' · 最低 '+Math.min(...vals)+'</b><p>高於你 '+vals.filter(v=>v>a.v).length+' 次，平手 '+vals.filter(v=>v===a.v).length+' 次，低於你 '+vals.filter(v=>v<a.v).length+' 次。</p><select aria-label="選擇代打牌局" onchange="theatre.run=+this.value;showScore()">'+vals.map((v,i)=>'<option value="'+i+'" '+(i===w.run?'selected':'')+'>第 '+(i+1)+' 次　'+signed(v)+' 分</option>').join('')+'</select> ':'')+
+ (vals.length<20?'<button class="main" onclick="runBatch(theatre,20)">模擬至 20 次</button>':'')+'<p><small>四家起手牌、首攻及對手難度與原局相同，出牌會重新推演。模擬不列入戰績，離開後不保留。</small></p>')
+}
+
+function compareMaster(index){stopShow();theatre=null;
  const r=db.history[index]
  if(!r||r.log.length!==13)return
  const g=initial(r,index),lines=[]
@@ -585,7 +682,7 @@ function compareMaster(index){
   take(g)
  }
  const choices=lines.filter(x=>!x.forced),different=choices.filter(x=>x.x!==x.y)
- modal('<h2>大師怎麼打</h2><b>第 '+(index+1)+' 局 · '+choices.length+' 次可選，'+different.length+' 次不同</b><p><small>依照你每次出牌時的手牌和已公開資訊重算，接著沿用原牌局。金色代表打法不同，不代表你出錯。點開看當時的手牌。</small></p>'+lines.map(({x,y,forced,before,hand},i)=>'<details class="comparePlay"><summary><span>第 '+(i+1)+' 墩　你 '+face(x)+'</span>　'+(forced?'僅此一張':x===y?'相同':'<b>大師 '+face(y)+'</b>')+'</summary><p>桌面　'+before+'<br>手牌　'+hand+'</p></details>').join('')+'<button onclick="review('+index+')">回牌譜</button>')
+ modal('<h2>逐墩分析</h2><button class="main" onclick="watchGame('+index+')">大師完整代打</button><br><b>第 '+(index+1)+' 局 · '+choices.length+' 次可選，'+different.length+' 次不同</b><p><small>每墩獨立建議。你沒打出的牌仍在手中，所以可能重複建議。想看連續出牌，請選「大師完整代打」。金色代表打法不同，不代表你出錯。點開看當時的手牌。</small></p>'+lines.map(({x,y,forced,before,hand},i)=>'<details class="comparePlay"><summary><span>第 '+(i+1)+' 墩　你 '+face(x)+'</span>　'+(forced?'僅此一張':x===y?'相同':'<b>大師 '+face(y)+'</b>')+'</summary><p>桌面　'+before+'<br>手牌　'+hand+'</p></details>').join('')+'<button onclick="review('+index+')">回牌譜</button>')
 }
 function masterGap(){
  const a=rows().filter(x=>x.level===3).slice(-20)
@@ -601,8 +698,8 @@ function result(){
  modal('<h2>同牌練習 · '+signed(a[0].v)+' 分</h2><p>原局 '+signed(original)+' 分　差異 '+signed(a[0].v-original)+' 分<br>練習不列入戰績與積分賽。</p>'+breakdown(a)+'<nav><button onclick="practice()">再試一次</button><button onclick="leavePractice()">回正式進度</button></nav>');return
  }
  const ranking=c&&idx>=c.start&&idx<c.start+c.size?board(c):''
- modal((unlocked.length?'<p class="award">新勳章 · '+unlocked.join('、')+'</p>':'')+remind()+(!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav><button onclick="compareMaster('+idx+')">大師怎麼打</button>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
-function review(idx){let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+(!db.practice&&log.length===13?'<button onclick="compareMaster('+(idx??db.history.length-1)+')">大師怎麼打</button> <button onclick="practice('+(idx??db.history.length-1)+')">同牌重挑 · 不列入戰績</button><p>四家起手牌、首攻與難度相同，電腦可能改變出牌。</p>':'')+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
+ modal((unlocked.length?'<p class="award">新勳章 · '+unlocked.join('、')+'</p>':'')+remind()+(!db.mode&&target()===2&&db.level!==2?'<b>達成升級條件，下局進入挑戰！</b>':'')+'<h2>本局第 '+(1+a.filter(x=>x.v>a[0].v).length)+' 名　'+signed(a[0].v)+' 分</h2>'+(a.some(x=>x.n==13)?'全紅心，豬羊變色':'')+'<table><tr><th>玩家<th>♥<th>♠Q<th>♦J<th>♣10<th>合計</tr>'+a.map((x,i)=>'<tr><td>'+names[i]+'<td>'+x.h+'<td>'+x.p+'<td>'+x.j+'<td>'+x.m+'<td>'+x.v+'</tr>').join('')+'</table>'+breakdown(a)+'<nav><button onclick="review()">牌譜</button><button onclick="practice('+idx+')">同牌重挑</button><button class=main onclick="next()">'+(ranking&&!ongoing()?'單局遊戲':'下一局')+'</button></nav><button onclick="compareMaster('+idx+')">大師怎麼打</button> <button onclick="watchGame('+idx+')">大師完整代打</button>'+ranking+'<small>下局由 '+names[a.findIndex(x=>x.p)]+' 先出。</small>')}
+function review(idx){stopShow();theatre=null;let log=idx==null?db.g.log:db.history[idx].log;modal('<h2>逐墩回顧</h2>'+(!db.practice&&log.length===13?'<button onclick="compareMaster('+(idx??db.history.length-1)+')">大師怎麼打</button> <button onclick="watchGame('+(idx??db.history.length-1)+')">大師完整代打</button> <button onclick="practice('+(idx??db.history.length-1)+')">同牌重挑 · 不列入戰績</button><p>四家起手牌、首攻與難度相同，電腦可能改變出牌。</p>':'')+([...log].reverse().map(([l,...t],k)=>'<p><b>第 '+(log.length-k)+' 墩 · '+names[winner(l,t)]+' 收牌</b><br>'+t.map((c,j)=>names[(l+j)%4]+face(c)).join('　')+'</p>').join('')||'還沒有完成的墩'))}
 function tier(k){return k===3?'大師':k===2?'挑戰':'標準'}
 function place(r){return 1+r.points.filter(x=>x>r.points[0]).length}
 function target(){
