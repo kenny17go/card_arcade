@@ -69,6 +69,84 @@ dialog.testing::backdrop{background:#062c2a}
 @media(max-height:660px) and (orientation:portrait){#game:has(#memory:not([hidden])) #desk{min-height:92px}#memory .keystrip span{padding:1px}#memory{line-height:1.35}}
 dialog:has(.watch){width:min(96%,540px);padding:12px}.watch nav button{padding:5px 2px;font-size:15px}.watch p{text-align:center;margin:10px 0;min-height:2.9em}.four,.before{display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}.four small{font-size:12px}.before{grid-template-columns:repeat(5,1fr);min-height:120px;align-content:start;margin-top:6px}.demoCard{display:grid;place-items:center;background:#fff9e6;color:#10232f;border:2px solid transparent;border-radius:7px;font:bold 18px Georgia;height:36px}.four .demoCard{height:64px;font-size:23px}.demoCard.hot{color:#ba2d3d}.demoCard.dim{opacity:.52}.demoCard.pickDemo{background:#ffe3a2;border-color:#edac38;box-shadow:0 0 0 1px #ffdf8a}.watch select{padding:4px}
 @media(max-height:500px) and (orientation:landscape){dialog:has(.watch){width:96%}.watch{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;align-items:center}.watch>*:nth-child(-n+4){grid-column:1}.watch>*:nth-child(n+5){grid-column:2}.watch>*:nth-child(5){grid-row:1}.watch .before{grid-row:2/4;min-height:0}.watch>*:nth-child(7){grid-row:4}.watch nav:nth-child(8){grid-column:1;grid-row:5}.watch nav:last-child{grid-row:5}.watch p,.watch nav{margin:0!important}.watch nav button{font-size:13px}}
+/* Use the space left after Safari's toolbars and safe areas. */
+body{display:flex;flex-direction:column;min-height:100dvh;width:100%}
+footer{padding:5px 0 0;font-size:12px}
+#home{width:100%;min-height:0;gap:clamp(6px,1.6dvh,17px)}
+#home img{width:clamp(100px,22svh,204px)}
+#game{display:grid;flex:1 0 auto;grid-template:"head" auto "desk" 1fr "mem" auto "mine" auto "cards" auto "act" auto "nav" auto}
+#game header{grid-area:head}
+#game section{grid-area:desk;display:flex;flex-direction:column;justify-content:space-between;margin:0 0 5px;width:auto}
+#desk{flex:1;gap:clamp(4px,2vw,14px);min-height:110px}
+#memory{grid-area:mem}
+#mineRow{grid-area:mine}
+#hand{grid-area:cards;grid-template-rows:repeat(2,clamp(61px,12.4dvh,128px));margin:9px 0 3px}
+#hand .card{height:100%;font-size:clamp(19px,5.6vw,32px)}
+#hand span{font-size:inherit}
+#hand i{font-size:1.24em;bottom:6px;top:auto;right:12%}
+#hand .card:has(em) i{font-size:.9em;top:43%;bottom:auto;right:8%}
+#hand em{font-size:clamp(10px,2.8vw,14px)}
+#action{grid-area:act;display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px}
+#game nav{grid-area:nav}
+@media(max-height:720px){
+ #hand{grid-template-rows:repeat(2,clamp(56px,10.8dvh,77px))}
+ #hand .card:has(em) i{top:36%;font-size:16px}
+ #hand em{padding:1px 0;font-size:10px}
+ #game section{padding:8px}
+ #action{min-height:48px}
+ #home{padding:3px;gap:6px}
+}
+@media(orientation:landscape) and (min-width:560px){
+ body{max-width:1200px;padding-block:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom))}
+ #game{grid-template:"head head" auto "desk mine" auto "desk cards" 1fr "desk act" auto "desk nav" auto / 45% minmax(0,1fr);column-gap:12px}
+ #game:has(#memory:not([hidden])){grid-template-areas:"head head" "desk mine" "desk cards" "desk act" "mem nav"}
+ #game:has(#memory:not([hidden])) #memory{width:auto;line-height:1.25}
+ #game section{margin:0}
+ #desk{gap:5px}
+ #desk .card{width:clamp(42px,7vw,88px);height:clamp(68px,22dvh,130px)}
+ #hand{grid-template-rows:repeat(2,minmax(56px,1fr));min-height:0;align-content:center;margin:7px 0 0}
+ #hand .card{font-size:clamp(18px,5.6dvh,31px)}
+ #hand .card:has(em) i{font-size:.84em;top:39%}
+ #hand em{font-size:clamp(10px,2.8dvh,14px)}
+ footer{padding:2px 0 0}
+ #home{max-width:740px;display:grid;grid-template-columns:34% 1fr;align-items:center;column-gap:20px}
+ #home img{grid-row:1/8;width:min(42dvh,100%);justify-self:center}
+ #home>*:not(img){grid-column:2}
+ #home #summary{padding:3px}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #game header button,#game nav button,#notes,#action button{min-height:34px;padding-block:2px}
+ #action{min-height:38px}
+ #game section{padding:6px}
+ #players>div{min-height:0;padding:1px}
+ #game #desk{min-height:90px}
+ #mineRow{font-size:13px;gap:3px}
+ #hand{gap:3px}
+ #hand .card:has(em) i{top:36%}
+}
+#hand .card{container-type:size}
+@container (max-height:80px){
+ #hand .card:has(em) i{top:3px;right:1px;font-size:15px}
+ #hand .card:has(em) span{font-size:clamp(15px,44cqw,21px);padding:0}
+ #hand em{font-size:clamp(9px,30cqw,11px);padding:1px 0}
+}
+@media(orientation:portrait) and (max-height:720px){
+ #game:has(#memory:not([hidden])) #players>div{min-height:0;padding:1px}
+ #game:has(#memory:not([hidden])) #desk{min-height:86px}
+ #game:has(#memory:not([hidden])) section{padding:6px;margin:0}
+ #game #memory{line-height:1.15;padding:2px;font-size:11px}
+ #memory .keystrip span{padding:0}
+ #game:has(#memory:not([hidden])) #hand{grid-template-rows:repeat(2,10dvh);margin:6px 0 0}
+ #game header{margin-bottom:3px}
+}
+@media(orientation:landscape) and (max-height:410px){
+ #game:has(#memory:not([hidden])) #memory{font-size:11px;padding:2px;line-height:1.1}
+ #memory .keystrip span{padding:0}
+ #game:has(#memory:not([hidden])) #desk{min-height:84px}
+ #game:has(#memory:not([hidden])) #desk .card{height:62px}
+ #game:has(#memory:not([hidden])) #players>div{min-height:0;padding:1px}
+}
+@media(orientation:landscape) and (max-height:360px){#game header{margin:0 0 2px}}
 </style>
 <div id="home"><img src="512.png" alt="皇冠小豬"><div><h1>拱豬物語</h1><strong>GONG ZHU</strong></div>
 <div id="remind" hidden></div><div id="summary"></div><div id="options"></div>
@@ -79,7 +157,7 @@ dialog:has(.watch){width:min(96%,540px);padding:12px}.watch nav button{padding:5
 <section><div class="row" id="players"></div><div class="table" id="desk"></div><div id="status"></div><div id="forecast" hidden></div></section>
 <div id="memory" hidden></div><div id="mineRow"><div id="mine"></div><button hidden id="notes" onclick="showNotes()">詳解</button></div><div class="hand" id="hand"></div><div id="action"></div>
 <nav><button id="last" onclick="lastTrick()">上一墩</button><button onclick="review()">牌譜</button><button onclick="stats()">戰績</button><button id="extra"></button></nav>
-</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.6</footer><div id="warn"></div>
+</main><footer><span id="save"></span>　<span id="offline">單機版</span> · V1.6.1</footer><div id="warn"></div>
 <dialog id="box"><div id="panel"></div><hr><button onclick="box.close()">關閉</button></dialog><input hidden id="file" type=file accept=".json">
 <script>
 const $=id=>document.getElementById(id),box=$('box'),names=['你','阿岳','小夏','老林'],deck=Array.from({length:52},(_,i)=>i),s=c=>Math.floor(c/13),face=c=>'♣♦♠♥'[s(c)]+[2,3,4,5,6,7,8,9,10,'J','Q','K','A'][c%13],sum=a=>a.reduce((x,y)=>x+y,0),signed=x=>x>0?'+'+x:x
