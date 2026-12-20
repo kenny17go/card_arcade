@@ -279,7 +279,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1.5.1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.5.2.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
