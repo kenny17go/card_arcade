@@ -240,7 +240,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.2',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -251,7 +251,39 @@ import * as match from './match.mjs'
 let game=false,state=match.start(),broken=false,cursor=null
 const studying=()=>cursor!==null
 const whiteToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn===-1
+// Keep the original controls and handlers when moving between practice and play.
+const panels=[
+ ['config',[$('settings'),$('limits'),$('model'),$('secondary')]],
+ ['rules',[document.querySelector('#game>small'),$('secondary').querySelector('small'),document.querySelector('main section small')]],
+ ['extras',[...document.querySelectorAll('aside>details'),$('offline')]]
+].flatMap(([id,nodes])=>nodes.map(node=>{
+ const slot=document.createComment(node.id)
+ node.before(slot)
+ return {id,node,slot}
+}))
+function setTable(active){
+ document.body.classList.toggle('playing',active)
+ $('secondary').hidden=!active
+ for(const {id,node,slot} of panels){
+  if(active)$(id).append(node)
+  else slot.after(node)
+ }
+}
+const modelLabel=document.createElement('label')
+modelLabel.htmlFor='model'
+modelLabel.textContent='AI 模型'
+$('options').onclick=()=>{
+ $('model').before(modelLabel)
+ $('prefs').showModal()
+}
+$('done').onclick=()=>$('prefs').close()
+function quietStatus(){
+ $('status').classList.toggle('quiet',/^B(6|28) (已就緒|白棋 .* 次搜尋$)/.test($('status').textContent))
+}
+new MutationObserver(quietStatus).observe($('status'),{childList:true})
 function gameButtons(){
+ $('matchLabel').textContent=$('rated').selectedOptions[0].text+' · '+$('level').selectedOptions[0].text.split(' ')[0]
+
  const review=state.phase==='review',finished=state.phase==='finished',white=state.turn===-1
  const active=state.moves.length>0
  $('rated').disabled=$('level').disabled=busy||active
@@ -383,7 +415,7 @@ $('prev').onclick=()=>seek(cursor-1)
 $('forward').onclick=()=>seek(cursor+1)
 $('back').onclick=()=>seek(null)
 $('mode').onclick=()=>{
- game=!game;cursor=null;lesson=null;clearStudy()
+ game=!game;setTable(game);cursor=null;lesson=null;clearStudy()
  if(!$('turn').value||$('turn').value==='custom')$('turn').value='76'
  $('mode').textContent=game?'選點練習':'人機對弈'
  $('game').hidden=$('more').hidden=!game
@@ -397,7 +429,7 @@ $('mode').onclick=()=>{
     $('rated').value=state.settings.rated?'1':'0';$('level').value=String(state.settings.level)
     if(rated()&&state.settings.model!==$('model').value){
      if(state.settings.model==='B28'&&$('model').options[1].disabled){
-      game=false;$('mode').textContent='人機對弈';$('game').hidden=$('more').hidden=true
+      game=false;setTable(false);$('mode').textContent='人機對弈';$('game').hidden=$('more').hidden=true
       for(const el of [$('turn').parentElement,$('origin'),$('retry'),$('stats'),$('review')])el.hidden=false
       reset();lock(false);$('status').textContent='計分局使用 B28，請先安裝後再續局。';return
      }
@@ -570,7 +602,7 @@ function reportMove(r){
 function showReport(note){
  const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!whiteToPlay()&&review.indices(state.moves).length>0
  $('jump').hidden=$('report').hidden=!visible
- if(!visible){shown='';return}
+ if(!visible){$('report').classList.remove('expanded');shown='';return}
  const key=state.moves.join(',')
  if(report?.key!==key){
   report=review.previous(state.moves);shown='';persisted=true
@@ -613,6 +645,7 @@ async function scanGame(){
  stop();clearStudy();renderGame()
  scanning=new AbortController()
  lock(true)
+ $('report').classList.add('expanded');$('closeReport').disabled=true
  $('report').scrollIntoView({block:'nearest'})
  $('status').textContent='整盤覆盤中，可按暫停返回對弈。'
  let message='覆盤完成'
@@ -622,7 +655,7 @@ async function scanGame(){
   })
  }catch(e){message=scanning.signal.aborted?'已暫停，保留已完成的分析':'已停止 · '+e.message}
  finally{
-  scanning=null
+  scanning=null;$('closeReport').disabled=false
   if(document.hidden){lock(false);$('status').textContent='請重載引擎'}
   else await init()
   showReport(message)
@@ -652,14 +685,17 @@ $('practiceNow').onclick=()=>enterLobbyChoice(false)
 $('journal').onclick=()=>{
  document.body.classList.remove('landing')
  showBook()
+ if(game)$('mode').click()
  $('school').scrollIntoView()
 }
 $('home').onclick=()=>{
+ $('report').classList.remove('expanded')
  refreshLobby()
  document.body.classList.add('landing')
  window.scrollTo(0,0)
 }
-$('jump').onclick=()=>$('report').scrollIntoView()
+$('jump').onclick=()=>{$('report').classList.add('expanded');$('report').scrollIntoView()}
+$('closeReport').onclick=()=>{$('report').classList.remove('expanded');window.scrollTo(0,0)}
 
 lock(true)
 const positions=(await (await fetch('./positions')).text()).trim().split('\n').map(s=>JSON.parse(s))

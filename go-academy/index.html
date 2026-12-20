@@ -41,10 +41,35 @@ h1{font:bold clamp(28px,8.5vw,41px) serif;margin:0 0 8px;letter-spacing:.06em}
 #jump{width:100%;background:#edf4ec}
 @media(max-width:390px){header{gap:6px}header b{font-size:18px}header button{padding:6px}#choices button{padding:14px 10px}#choices strong{font-size:16px}}
 @media(min-width:760px){#lobby{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;max-width:980px;margin:6vh auto 4vh}.mast{grid-column:1/-1}.scene svg{height:100%;position:absolute}.scene{min-height:320px}#choices{margin:0;align-content:center;grid-template-columns:1fr}h1{font-size:32px}}
+body:not(.playing) :is(#options,#matchLabel),body.playing :is(header>div,header>a,#mode,main section small,#school,#status.quiet),body.playing:not(.landing) footer,#report:not(.expanded){display:none}
+body.playing header{grid-template-columns:auto 1fr auto;text-align:center;margin-bottom:9px}
+#matchLabel{font-size:15px}
+body.playing main{gap:10px}
+body.playing aside{padding:12px}
+body.playing #pick{font-size:14px;margin:8px 0;color:#426158}
+body.playing #run,#jump{font-size:15px;padding:8px}
+body.playing #run{background:#e6f0ea;border-color:#d3e2da;color:#174d43}
+body.playing #status{margin:6px 0 0}
+body.playing #more .row{margin:0}
+#quick{display:flex;gap:8px}
+#quick>.row,#quick>#more{flex:1;min-width:0}
+#quick>.row:has(#run[hidden]),#quick>#more:has(#jump[hidden]){display:none}
+body:not(.playing) #quick>.row{display:flex}
+#prefs{width:min(430px,94vw);max-height:85dvh;color:inherit;border:0;padding:16px;border-radius:20px;overscroll-behavior:contain}
+#prefs::backdrop{background:#082e29aa}
+body:has(#prefs[open]){overflow:hidden}
+#done{margin-left:auto;color:white;background:#123e38}
+#prefs #offline{float:none;display:block;margin-top:10px}
+#prefs #settings select{max-width:100%}
+#config>.row{margin:12px 0}
+#config #model{margin:10px 0 12px 10px}#config #limits{display:block}#secondary{padding-bottom:4px}
+#rules small{display:block;margin:7px 0}
+#report .row:first-child{flex-wrap:wrap}
+@media(max-width:365px){#matchLabel{font-size:13px}body.playing aside{padding:9px}body.playing header{gap:4px}#options{font-size:14px}}
 </style>
 <body class="landing">
 <div id="lobby">
-<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.1</span></div>
+<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.2</span></div>
 <div class="scene">
 <svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
 <defs>
@@ -74,7 +99,9 @@ h1{font:bold clamp(28px,8.5vw,41px) serif;margin:0 0 8px;letter-spacing:.06em}
 <small id="welcome" role="status">準備棋盤中…</small>
 </div></div>
 
-<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.1</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button></header>
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.2</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
+<dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><b id="prefsTitle">設定與規則</b><button id="done">完成</button></div>
+<div id="config"></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
 <small>朱圈為上一手 · 綠圈為你的選點 · 數字為 AI 順位</small></section>
 <aside><div id="game" hidden><div class="row"><strong id="summary"></strong><small id="takes"></small></div>
@@ -84,9 +111,9 @@ h1{font:bold clamp(28px,8.5vw,41px) serif;margin:0 0 8px;letter-spacing:.06em}
 </div><div class="row"><select id="turn" aria-label="選擇局面"></select><span id="info"></span><button id="next">下一題</button></div>
 <small id="origin">OGS 58758330　19 路 · 面積計分 · 貼 7.5 目</small>
 <p id="pick">先在棋盤試選一點，再看老師怎麼下。</p>
-<div class="row"><select id="model" aria-label="分析模型"><option>B6</option><option disabled>B28</option></select><button id="run" disabled>看老師建議</button><button id="retry">重試</button></div>
-<small id="offline">檢查離線狀態</small><p id="status" role="status">準備 B6</p><div id="result"></div>
-<div id="more" hidden><button hidden id="jump">整盤覆盤 ↓</button><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
+<div id="quick"><div class="row"><select id="model" aria-label="分析模型"><option>B6</option><option disabled>B28</option></select><button id="run" disabled>看老師建議</button><button id="retry">重試</button></div>
+<div id="more" hidden><button hidden id="jump">整盤覆盤</button></div></div><small id="offline">檢查離線狀態</small><p id="status" role="status">準備 B6</p><div id="result"></div>
+<div id="secondary" hidden><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
 <p id="stats"></p><button id="review">複習不同選點</button>
 <details><summary>大師 AI · B28 選配下載</summary><p id="storage"></p>
 <div class="row"><button id="install">下載約 44 MB</button><button id="remove" disabled>移除 B28</button></div>
@@ -94,7 +121,7 @@ h1{font:bold clamp(28px,8.5vw,41px) serif;margin:0 0 8px;letter-spacing:.06em}
 <details><summary>診斷紀錄</summary><button id="copy">複製測試紀錄</button><p id="log"></p><small>保留最近 10 次。勝率與目差是局面估計，低搜尋量時可能不穩定。</small></details>
 </aside></main>
 <section id="report" hidden>
-<div class="row"><b>整盤覆盤</b><small id="coverage"></small></div>
+<div class="row"><b>整盤覆盤</b><small id="coverage"></small><button id="closeReport">收起</button></div>
 <p id="explain">掃描黑棋每次落子，略過停手。可隨時暫停，稍後續跑。</p>
 <label><input type="checkbox" id="deep"> <span id="deepText">B28 複查前三手</span></label>
 <div class="row"><button id="scan">開始覆盤</button><button id="pauseScan" hidden>暫停</button><small id="scanState" role="status"></small></div>
