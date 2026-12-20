@@ -87,6 +87,8 @@ function reset(){
 }
 function lock(value){
  busy=value
+ if(!value&&document.body.classList.contains("landing"))refreshLobby()
+ for(const id of ["home","playNow","practiceNow","journal"])$(id).disabled=value||!!variation
  showReport()
  for(const id of ['keep','line','daily','openItem','forget','backup','restore'])$(id).disabled=value
  if(variation){
@@ -238,7 +240,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -567,7 +569,7 @@ function reportMove(r){
 }
 function showReport(note){
  const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!whiteToPlay()&&review.indices(state.moves).length>0
- $('report').hidden=!visible
+ $('jump').hidden=$('report').hidden=!visible
  if(!visible){shown='';return}
  const key=state.moves.join(',')
  if(report?.key!==key){
@@ -628,7 +630,39 @@ async function scanGame(){
 }
 $('scan').onclick=scanGame
 
+function refreshLobby(){
+ let saved
+ try{saved=match.restore()}catch{$('saved').textContent='存局讀取異常，請先備份'}
+ if(saved){
+  const n=saved.moves.length
+  $('playNow').querySelector('strong').textContent=!n?'人機對弈':saved.phase==='finished'?'查看終局':saved.phase==='review'?'確認死子':'繼續對弈'
+  $('saved').textContent=n?(saved.settings?.rated?'計分局':'練習局')+' · 已下 '+n+' 手':'19 路 · 執黑先行'
+ }
+ $('count').textContent='已練 '+positions.filter(p=>records[p.id]).length+' / '+positions.length+' 題'
+ $('today').textContent='今日待練 '+book.lessons.filter(x=>x.due<=Date.now()).length+' 題'
+ $('welcome').textContent=ready?'先選點，再按確認落子。進度保存在本機。':'AI 尚未就緒，進入後可重新載入。'
+}
+function enterLobbyChoice(play){
+ document.body.classList.remove('landing')
+ if(game!==play)$('mode').click()
+ window.scrollTo(0,0)
+}
+$('playNow').onclick=()=>enterLobbyChoice(true)
+$('practiceNow').onclick=()=>enterLobbyChoice(false)
+$('journal').onclick=()=>{
+ document.body.classList.remove('landing')
+ showBook()
+ $('school').scrollIntoView()
+}
+$('home').onclick=()=>{
+ refreshLobby()
+ document.body.classList.add('landing')
+ window.scrollTo(0,0)
+}
+$('jump').onclick=()=>$('report').scrollIntoView()
+
 lock(true)
 const positions=(await (await fetch('./positions')).text()).trim().split('\n').map(s=>JSON.parse(s))
 for(const p of positions)$('turn').add(new Option('第 '+p.id+' 手後',p.id))
 $('turn').value='76';stats();await storage();await init()
+

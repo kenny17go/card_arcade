@@ -9,13 +9,72 @@ header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justif
 button,select,summary{cursor:pointer;min-height:44px;font:inherit;color:inherit;padding:8px 12px;border:1px solid #ccd6cc;border-radius:10px;background:white;touch-action:manipulation}
 button:disabled,select:disabled{opacity:.48}#run{background:#123e38;color:white;flex:1}#info{flex:1}aside{background:#fff;border-radius:16px;padding:14px;align-self:start;min-width:0}p{margin:10px 0}#status{color:#88501a;overflow-wrap:anywhere}#log{white-space:pre-line}details{margin-top:12px}summary{background:#eff4ef;border:0}#result{font-variant-numeric:tabular-nums;white-space:pre-line}#tools{margin-top:10px}
 @media(min-width:780px),(orientation:landscape) and (min-width:560px){main{grid-template-columns:min(57%,calc(100dvh - 80px)) 1fr}section{position:sticky;top:8px;align-self:start}}
-footer{margin:20px 0}a{color:#175a4d;display:inline-block;padding:10px 0}#lens{position:fixed;pointer-events:none;background:#123e38;color:white;padding:8px 16px;border-radius:10px;font-size:22px;z-index:2}[hidden]{display:none!important}#confirmMove,#mode{background:#123e38;color:white}#actions{margin-top:8px;gap:5px}#actions button{padding-inline:9px}#seek{width:100%;accent-color:#123e38;height:36px}#more .row{margin:10px 0}#summary{flex:1}#result{overflow-wrap:anywhere}#school{position:static;margin-top:18px;background:#e5eee6;padding:16px;border-radius:16px}#school b{font-size:20px;margin-right:auto}#school .row,#settings,#lessonTools{margin-block:9px}#shelf{display:flex;gap:6px;margin-top:10px}#shelf select{min-width:0;flex:1}#progress{white-space:pre-line;font-size:15px;line-height:1.8;margin:10px 0}#turn{max-width:56%}#daily{background:#123e38;color:white}header b{letter-spacing:.05em}#settings select{min-width:0;max-width:100%}button:active{filter:brightness(.92)}@media(max-width:420px){#turn{max-width:48%}#settings select{padding-inline:6px}#school{padding:12px}} header{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px}header small{display:block;font-size:10px;letter-spacing:.08em}header b{display:block;line-height:1.2}header a{font-size:14px;text-decoration:none}footer{text-align:center}footer a{margin:0 9px}#offline{float:right;padding:3px 0}#status{font-size:14px;margin:4px 0 10px;min-height:23px}#result:not(:empty){clear:both;border-left:3px solid #b38752;padding:8px 12px;background:#faf7ed;line-height:1.8;margin:10px 0}#school{scroll-margin-top:12px}#lessonTools button{margin-bottom:5px}button,select{-webkit-tap-highlight-color:transparent}#game small{line-height:1.55}@media(max-width:370px){header img{display:none}header{grid-template-columns:1fr auto auto}header b{font-size:20px}#actions button{font-size:14px;padding-inline:6px}#offline{float:none}#shelf button{padding:6px}} #report{position:static;scroll-margin-top:12px;background:white;padding:16px;border-radius:16px;margin-top:16px}
+footer{margin:20px 0}a{color:#175a4d;display:inline-block;padding:10px 0}#lens{position:fixed;pointer-events:none;background:#123e38;color:white;padding:8px 16px;border-radius:10px;font-size:22px;z-index:2}[hidden]{display:none!important}#confirmMove,#mode{background:#123e38;color:white}#actions{margin-top:8px;gap:5px}#actions button{padding-inline:9px}#seek{width:100%;accent-color:#123e38;height:36px}#more .row{margin:10px 0}#summary{flex:1}#result{overflow-wrap:anywhere}#school{position:static;margin-top:18px;background:#e5eee6;padding:16px;border-radius:16px}#school b{font-size:20px;margin-right:auto}#school .row,#settings,#lessonTools{margin-block:9px}#shelf{display:flex;gap:6px;margin-top:10px}#shelf select{min-width:0;flex:1}#progress{white-space:pre-line;font-size:15px;line-height:1.8;margin:10px 0}#turn{max-width:56%}#daily{background:#123e38;color:white}header b{letter-spacing:.05em}#settings select{min-width:0;max-width:100%}button:active{filter:brightness(.92)}@media(max-width:420px){#turn{max-width:48%}#settings select{padding-inline:6px}#school{padding:12px}} header{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px}header small{display:block;font-size:10px;letter-spacing:.08em}header b{display:block;line-height:1.2}header a{font-size:14px;text-decoration:none}footer{text-align:center}footer a{margin:0 9px}#offline{float:right;padding:3px 0}#status{font-size:14px;margin:4px 0 10px;min-height:23px}#result:not(:empty){clear:both;border-left:3px solid #b38752;padding:8px 12px;background:#faf7ed;line-height:1.8;margin:10px 0}#school{scroll-margin-top:12px}#lessonTools button{margin-bottom:5px}button,select{-webkit-tap-highlight-color:transparent}#game small{line-height:1.55}@media(max-width:370px){header small{letter-spacing:0}header{grid-template-columns:auto 1fr auto auto}header b{font-size:20px}#actions button{font-size:14px;padding-inline:6px}#offline{float:none}#shelf button{padding:6px}} #report{position:static;scroll-margin-top:12px;background:white;padding:16px;border-radius:16px;margin-top:16px}
 #report b{font-size:20px;margin-right:auto}#report article{padding:12px 0;border-top:1px solid #e3e8df;line-height:1.7}
 #report .row{margin:7px 0}#report label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:38px}
 #deep{width:18px;height:18px}#scan,#pauseScan{background:#123e38;color:#fff}#meter{accent-color:#317463;width:100%}#each{max-height:60dvh;overflow:auto}
 #report details{margin:6px 0 12px}#report article small{display:block}#report button{font-size:15px}
+body.landing>:is(header,main,#school,#report){display:none}
+body:not(.landing) #lobby{display:none}
+#lobby{max-width:490px;margin:auto}
+.mast{display:flex;align-items:center;gap:12px;letter-spacing:.18em;font:bold 13px system-ui;margin:6px 0 16px}
+.mast span{margin-left:auto;letter-spacing:.04em;color:#64766c;font-size:12px}
+.scene{position:relative;border-radius:22px;overflow:hidden;background:#f7edcf}
+.scene svg{width:100%;display:block}
+.scene div{position:absolute;top:8%;left:6%;font:500 clamp(13px,3.2vw,16px) serif;letter-spacing:.1em}
+h1{font:bold clamp(28px,8.5vw,41px) serif;margin:0 0 8px;letter-spacing:.06em}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+#choices button{text-align:left;border:0;border-radius:17px;padding:18px 14px;box-shadow:0 3px 12px #1637290b;position:relative}
+#choices strong{font-size:18px}
+#choices button:after{content:'›';position:absolute;right:12px;top:12px;font:24px system-ui;color:#a88349}
+#choices small{display:block;margin-top:5px}
+#choices #playNow{grid-column:1/-1;background:#123e38;color:white;padding:19px 22px}
+#playNow strong{font-size:23px;letter-spacing:.08em}
+#playNow small{color:#e5e6d7}
+#choices #playNow:after{content:'→';color:#f4d694;right:22px;top:25px}
+#welcome{grid-column:1/-1;text-align:center}
+#home{padding:5px 10px;background:transparent}
+#actions button{flex:auto;min-height:46px}
+#game{display:flex;flex-direction:column}
+#actions,#timeline{order:1}
+#settings,#limits{order:2}
+#jump{width:100%;background:#edf4ec}
+@media(max-width:390px){header{gap:6px}header b{font-size:18px}header button{padding:6px}#choices button{padding:14px 10px}#choices strong{font-size:16px}}
+@media(min-width:760px){#lobby{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;max-width:980px;margin:6vh auto 4vh}.mast{grid-column:1/-1}.scene svg{height:100%;position:absolute}.scene{min-height:320px}#choices{margin:0;align-content:center;grid-template-columns:1fr}h1{font-size:32px}}
 </style>
-<header><img src="icon.svg" width="44" height="44" alt=""><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button></header>
+<body class="landing">
+<div id="lobby">
+<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.1</span></div>
+<div class="scene">
+<svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f7edcf"/><stop offset=".57" stop-color="#f9f5e9"/><stop offset="1" stop-color="#89ac99"/></linearGradient>
+<linearGradient id="wood" x2=".9" y2=".6"><stop stop-color="#f5d99e"/><stop offset="1" stop-color="#c48642"/></linearGradient>
+<radialGradient id="ink" cx=".3" cy=".2" r=".8"><stop stop-color="#515957"/><stop offset=".6" stop-color="#182120"/><stop offset="1" stop-color="#050909"/></radialGradient>
+<radialGradient id="shell" cx=".3" cy=".2" r=".8"><stop stop-color="white"/><stop offset=".7" stop-color="#f2efde"/><stop offset="1" stop-color="#b6af99"/></radialGradient>
+<pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse"><rect width="54" height="54" fill="none" stroke="#523616" stroke-width="1.3"/></pattern>
+<g id="stone"><ellipse cx="4" cy="7" rx="26" ry="16" fill="#422309" opacity=".38"/><ellipse rx="25" ry="17"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H400V302H0Z"/>
+<circle cx="319" cy="71" r="34" fill="#d45836"/>
+<path fill="#b3c2ad" d="M0 144L45 119 82 142 119 135 178 161 254 97 269 106 298 86 312 97 351 71 400 105V302H0"/>
+<path fill="#78998c" d="M0 104Q35 107 72 147L102 134 157 171 211 150 261 158 315 118 328 124 388 83 400 91V302H0"/>
+<path fill="#416e64" d="M0 135L27 124 80 159 99 154 137 177 201 194 268 161 300 167 400 121V302H0"/>
+<path fill="#204b43" d="M0 152Q44 150 102 196L198 239 400 151V302H0"/>
+<path fill="none" stroke="#314d40" stroke-width="1.6" d=" M244 44q8 0 12 5q3-7 11-9m-4 24q5-1 9 3q3-6 9-7"/>
+<g transform="matrix(1 .24 -.74 .44 205 156)"><path fill="url(#wood)" d="M-20 -20H510V510H-20Z"/><path fill="url(#grid)" d="M0 0H500V500H0Z"/><circle cx="162" cy="162" r="5"/></g>
+<g fill="url(#ink)"><use href="#stone" x="219" y="193"/><use href="#stone" x="179" y="216"/><use href="#stone" x="287" y="242"/><use href="#stone" x="58" y="287"/></g>
+<g fill="url(#shell)"><use href="#stone" x="233" y="229"/><use href="#stone" x="273" y="206"/><use href="#stone" x="139" y="240"/><use href="#stone" x="247" y="266"/></g>
+</svg>
+<div><h1>圍棋研習院</h1>一局對弈，一手領悟。</div></div>
+<div id="choices">
+<button id="playNow" disabled><strong>人機對弈</strong><small id="saved">19 路 · 執黑先行</small></button>
+<button id="practiceNow" disabled><strong>選點練習</strong><small id="count">實戰選點</small></button>
+<button id="journal" disabled><strong>我的研習簿</strong><small id="today">收藏與複習</small></button>
+<small id="welcome" role="status">準備棋盤中…</small>
+</div></div>
+
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.1</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button></header>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
 <small>朱圈為上一手 · 綠圈為你的選點 · 數字為 AI 順位</small></section>
 <aside><div id="game" hidden><div class="row"><strong id="summary"></strong><small id="takes"></small></div>
@@ -27,12 +86,12 @@ footer{margin:20px 0}a{color:#175a4d;display:inline-block;padding:10px 0}#lens{p
 <p id="pick">先在棋盤試選一點，再看老師怎麼下。</p>
 <div class="row"><select id="model" aria-label="分析模型"><option>B6</option><option disabled>B28</option></select><button id="run" disabled>看老師建議</button><button id="retry">重試</button></div>
 <small id="offline">檢查離線狀態</small><p id="status" role="status">準備 B6</p><div id="result"></div>
-<div id="more" hidden><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
+<div id="more" hidden><button hidden id="jump">整盤覆盤 ↓</button><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
 <p id="stats"></p><button id="review">複習不同選點</button>
 <details><summary>大師 AI · B28 選配下載</summary><p id="storage"></p>
 <div class="row"><button id="install">下載約 44 MB</button><button id="remove" disabled>移除 B28</button></div>
 <small>解壓後約 75 MB。安裝期間需額外空間，移除不影響練習紀錄。</small></details>
-<details><summary>本機測試紀錄</summary><button id="copy">複製測試紀錄</button><p id="log"></p><small>保留最近 10 次。勝率與目差是局面估計，低搜尋量時可能不穩定。</small></details>
+<details><summary>診斷紀錄</summary><button id="copy">複製測試紀錄</button><p id="log"></p><small>保留最近 10 次。勝率與目差是局面估計，低搜尋量時可能不穩定。</small></details>
 </aside></main>
 <section id="report" hidden>
 <div class="row"><b>整盤覆盤</b><small id="coverage"></small></div>
