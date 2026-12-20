@@ -112,7 +112,7 @@ function reset(){
 function lock(value){
  busy=value
  if(!value&&document.body.classList.contains("landing"))refreshLobby()
- for(const id of ["home","playNow","practiceNow","journal"])$(id).disabled=value||!!variation
+ for(const id of ["home","watchNow","localPlay","lobbyNew","playNow","practiceNow","journal"])$(id).disabled=value||!!variation
  showReport()
  for(const id of ['keep','line','daily','openItem','forget','backup','restore'])$(id).disabled=value
  if(variation){
@@ -130,6 +130,7 @@ function stop(){
  clearTimeout(timer);worker?.terminate();worker=null;ready=false
 }
 function fail(msg){
+ if(watching())pauseWatch()
  evaluating=false
  stop();lock(false);$('status').textContent=msg
 }
@@ -150,7 +151,7 @@ async function init(){
     $('status').textContent=model+' 已就緒 · 載入 '+loadTime;lock(false);if(aiToPlay())$('run').click();return
    }
    if(d.error)return fail(d.error)
-   if(d.n>0&&Number.isFinite(d.lead)&&Number.isFinite(d.win)&&d.list?.some(a=>a.visits>0))latest=d
+   if(d.n>0&&Number.isFinite(d.lead)&&Number.isFinite(d.win)&&(d.list?.some(a=>a.visits>0)||(d.done&&aiToPlay()&&!variation&&!evaluating&&d.list?.some(a=>a.probability>0))))latest=d
    if(d.done)finish(false)
    else $('status').textContent='思考中…'
   }
@@ -237,16 +238,20 @@ $('run').onclick=()=>{
  if(!ready)return init()
 
  latest=null;start=performance.now();lock(true);$('status').textContent='思考中…'
- timer=setTimeout(()=>finish(true),budget-250)
- const visits=aiToPlay()?academy.caps[(state.settings||settings()).level]:256
- worker.postMessage({moves,budget,visits})
+ const opponent=aiToPlay()&&!evaluating&&!variation
+ const level=match.opponentLevel(state)??settings().level
+ const plan=opponent?academy.opponentPlan(level):{visits:256,budget}
+ const visits=plan.visits,moveBudget=plan.budget
+ // Allow the worker to finish its current inference rather than unloading the model at the soft deadline.
+ timer=setTimeout(()=>finish(true),opponent?Math.max(10000,moveBudget+2000):budget-250)
+ worker.postMessage({moves,budget:moveBudget,visits})
 }
 function change(id){lesson=null;$('turn').value=id;reset();lock(false)}
 $('retry').onclick=()=>{reset();lock(false)}
 $('turn').onchange=()=>change($('turn').value)
 $('next').onclick=()=>change(positions[($('turn').selectedIndex+1)%positions.length].id)
 $('review').onclick=()=>pending().length?change(pending()[0]):$('status').textContent='尚無待複習題目'
-$('model').onchange=init
+$('model').onchange=()=>{if(game&&!shared()&&!state.moves.length)state.settings=settings();init()}
 let canRemove=false
 async function storage(){
  let v='',note='尚未安裝'
@@ -274,12 +279,15 @@ $('remove').onclick=async()=>{
  try{await models.remove();await storage();$('model').value='B6';await init()}catch(e){$('storage').textContent=String(e);lock(false)}
 }
 document.onvisibilitychange=()=>{
+ if(document.hidden&&watching()&&(pendingWatch||autoplay)){
+  pauseWatch();$('status').textContent='已暫停';return
+ }
  if(document.hidden&&scanning){scanning.abort();return}
  if(document.hidden&&busy&&ready&&!controller)fail('已中止背景分析，請重新載入')
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1.5.2.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.8',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -291,14 +299,47 @@ let game=false,state=match.start(),broken=false,cursor=null
 let clockAt=performance.now()
 function clockTick(){
  const now=performance.now(),elapsed=now-clockAt;clockAt=now
- if(game&&!broken&&!studying()&&state.phase==='play'&&!document.hidden&&!document.body.classList.contains('landing')&&!evaluating){state.clock??=[0,0];state.clock[state.turn===1?0:1]+=elapsed}
+ if(game&&(!watching()||pendingWatch)&&!broken&&!studying()&&state.phase==='play'&&!document.hidden&&!document.body.classList.contains('landing')&&!evaluating){state.clock??=[0,0];state.clock[state.turn===1?0:1]+=elapsed}
  const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
  $('clock').textContent='黑 '+fmt(state.clock?.[0]||0)+' · 白 '+fmt(state.clock?.[1]||0)
 }
 setInterval(clockTick,250)
 const studying=()=>cursor!==null
-const humanColor=()=>state.settings?.human??1
-const aiToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn!==humanColor()
+const local=()=>game&&match.isLocal(state)
+const watching=()=>game&&match.isWatch(state)
+const shared=()=>local()||watching()
+let autoplay=false,pendingWatch=false,watchTimer
+function pauseWatch(){
+ clearTimeout(watchTimer)
+ autoplay=false
+ const interrupt=pendingWatch&&ready&&busy
+ if(interrupt)stop()
+ pendingWatch=false
+ if(interrupt)lock(false)
+ else if(watching())gameButtons()
+}
+function requestWatch(){
+ if(!watching()||broken||busy||studying()||state.phase!=='play'||document.hidden||document.body.classList.contains('landing'))return pauseWatch()
+ pendingWatch=true
+ $('run').onclick()
+}
+for(const id of ['blackAI','whiteAI']){
+ for(const i of [3,4,0,1,2,5])$(id).add(new Option(academy.levels[i],String(i)))
+ $(id).onchange=()=>{
+  if(!watching()||busy||autoplay)return
+  const watch=[Number($('blackAI').value),Number($('whiteAI').value)]
+  const next={...state,settings:{...state.settings,watch,level:watch[0]}}
+  if(!commit(next))gameButtons()
+ }
+}
+$('autoPlay').onclick=()=>{
+ if(autoplay||pendingWatch){pauseWatch();$('status').textContent='已暫停';return}
+ autoplay=true;requestWatch()
+}
+$('stepAI').onclick=requestWatch
+
+const humanColor=()=>local()?state.turn:(state.settings?.human??1)
+const aiToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&(watching()?pendingWatch:state.turn!==humanColor())
 // Keep the original controls and handlers when moving between practice and play.
 const panels=[
  ['config',[$('settings'),$('limits'),$('model'),$('secondary')]],
@@ -321,6 +362,7 @@ const modelLabel=document.createElement('label')
 modelLabel.htmlFor='model'
 modelLabel.textContent='AI 模型'
 $('options').onclick=()=>{
+ if(watching())pauseWatch()
  $('model').before(modelLabel)
  $('prefs').showModal()
 }
@@ -330,28 +372,41 @@ function quietStatus(){
 }
 new MutationObserver(quietStatus).observe($('status'),{childList:true})
 function gameButtons(){
- $('evaluate').hidden=rated()||studying()||state.phase!=='play'||aiToPlay()||broken
+ const watch=watching(),live=watch&&!studying()&&state.phase==='play'&&!broken
+ $('watchLevels').hidden=$('autoPlay').hidden=$('stepAI').hidden=!live
+ $('autoPlay').textContent=autoplay||pendingWatch?'暫停':'自動播放'
+ $('autoPlay').disabled=busy&&!pendingWatch
+ $('stepAI').disabled=busy||autoplay
+ $('resign').hidden=watch
+ if(watch){
+  const [black,white]=state.settings.watch
+  $('blackAI').value=String(black);$('whiteAI').value=String(white)
+  $('blackAI').disabled=$('whiteAI').disabled=busy||autoplay
+  if(pendingWatch&&ready)$('home').disabled=false
+ }
+ $('evaluate').hidden=shared()||rated()||studying()||state.phase!=='play'||aiToPlay()||broken
  $('evaluate').disabled=busy||!ready||!!variation
- $('matchLabel').textContent=$('rated').selectedOptions[0].text+' · '+$('level').selectedOptions[0].text.split(' ')[0]
+ $('settings').hidden=shared()
+ $('matchLabel').textContent=watch?'AI 觀摩':local()?'雙人對弈':$('rated').selectedOptions[0].text+' · '+$('level').selectedOptions[0].text.split(' ')[0]
 
  const review=state.phase==='review',finished=state.phase==='finished',white=state.turn!==humanColor()
  const active=state.moves.length>0
  $('humanColor').disabled=busy
  $('resign').disabled=busy||broken||studying()||state.phase!=='play'
- $('colors').textContent='你執'+(humanColor()===1?'黑':'白')+' · AI 執'+(humanColor()===1?'白':'黑')+' · 19 路面積計分 · 貼 7.5 目'
+ $('colors').textContent=watch?'黑白 AI · 19 路面積計分 · 貼 7.5 目':local()?'雙人輪流 · 黑先 · 19 路面積計分 · 貼 7.5 目':'你執'+(humanColor()===1?'黑':'白')+' · AI 執'+(humanColor()===1?'白':'黑')+' · 19 路面積計分 · 貼 7.5 目'
  $('rated').disabled=$('level').disabled=busy||active
- $('limits').textContent=rated()?'計分局 · 不提供提示、悔棋及中途回看':'練習局 · 搜尋上限不代表段位，每手最多約 10 秒'
+ $('limits').textContent=watch?'觀摩不計入戰績。暫停時可以調整雙方難度。':local()?'同機雙人 · 悔棋退一手，雙方停手後確認死子。':rated()?'計分局 · 不提供提示、悔棋及中途回看':'練習局 · 難度尚未校準段位，落子時間依裝置而異'
  if($('model').value==='B28')$('limits').textContent+='。B28 可能先達時間上限。'
  if(active&&rated())$('model').disabled=$('remove').disabled=true
  $('actions').hidden=studying()||broken
  $('timeline').hidden=!studying()
- $('confirmMove').hidden=finished
+ $('confirmMove').hidden=finished||live
  $('confirmMove').disabled=busy||(!review&&(white||!pick))
- $('pass').hidden=finished
+ $('pass').hidden=finished||live
  $('pass').disabled=busy||(!review&&white)
  $('newGame').disabled=busy
  $('export').disabled=busy||broken||!state.moves.length
- $('undo').hidden=review||finished||rated()
+ $('undo').hidden=watch||review||finished||rated()
  $('undo').disabled=busy||!state.moves.length
  $('replay').hidden=rated();$('replay').disabled=busy||!state.moves.length
  $('prev').disabled=busy||cursor===0
@@ -359,7 +414,7 @@ function gameButtons(){
  $('seek').disabled=$('back').disabled=busy
  $('confirmMove').textContent=review?'確認結算':'確認落子'
  $('pass').textContent=review?'恢復對弈':'停一手'
- $('run').hidden=(rated()&&!white&&ready)||(!studying()&&(review||finished))||broken
+ $('run').hidden=(shared()&&!studying())||(rated()&&!white&&ready)||(!studying()&&(review||finished))||broken
  $('run').disabled=busy
  $('run').textContent=!ready?'重載引擎':aiToPlay()?'AI 應手':'看老師建議'
 }
@@ -373,7 +428,7 @@ function renderGame(){
  const last=view.moves.at(-1)
  $('summary').textContent=(studying()?'回看 ':'已下 ')+moves.length+' 手 · '+(ended?'已結算':review?'終局確認':view.turn===1?'輪黑':'輪白')
  $('takes').textContent='提子　黑 '+board.getCaptures(1)+' · 白 '+board.getCaptures(-1)
- $('pick').textContent=broken?'存檔無法讀取，已保留原檔。':studying()?'可先試選下一手，再請老師分析。原局會保留。':ended?'棋局已保存，可回看或匯出。':review?'點選整串死子，紅圈標記。再點一次可取消。':view.turn===humanColor()?'選點後按確認落子。':'等待 AI 應手'
+ $('pick').textContent=broken?'存檔無法讀取，已保留原檔。':studying()?'可先試選下一手，再請老師分析。原局會保留。':ended?'棋局已保存，可回看或匯出。':review?'點選整串死子，紅圈標記。再點一次可取消。':watching()?'可自動播放，或按下一手。':view.turn===humanColor()?'選點後按確認落子。':'等待 AI 應手'
  if(last==='pass')$('pick').textContent='上一手停手。'+$('pick').textContent
  $('result').textContent=''
  if(view.resigned){$('result').textContent=(view.resigned===1?'黑':'白')+'棋認輸 · '+(view.resigned===1?'白':'黑')+'勝'}
@@ -400,7 +455,7 @@ function selectMove(m){
   try{commit(match.toggle(state,m))}catch{$('status').textContent='請點選棋子。'}
   return
  }
- if(!studying()&&(state.phase!=='play'||state.turn!==humanColor()))return
+ if(!studying()&&(watching()||state.phase!=='play'||state.turn!==humanColor()))return
  try{
   board.makeMove(moves.length%2?-1:1,match.point(m),rules)
   choose(m)
@@ -412,21 +467,26 @@ function human(m){
  if(!commit(match.play(state,m)))return
  if(m!=='pass')stoneSound()
  if(state.phase==='review')$('status').textContent='雙方停手'
+ else if(local())$('status').textContent=state.turn===1?'請交給黑方':'請交給白方'
  else $('run').click()
 }
 function reply(){
+ pendingWatch=false
  lock(false)
- for(const a of latest.list){
-  if(!a.visits)continue
+ for(const a of academy.replies(latest.list,match.opponentLevel(state)??settings().level)){
   const m=a.move.toLowerCase()==='pass'?'pass':a.move
   let next
   try{next=match.play(state,m)}catch{continue}
   if(commit(next)){
    if(m!=='pass')stoneSound()
-   const line='AI '+(m==='pass'?'停一手':m)
+   const line=(watching()?(state.turn===-1?'黑 AI ':'白 AI '):'AI ')+(m==='pass'?'停一手':m)
    $('status').textContent=line
    log.unshift('對弈第 '+state.moves.length+' 手 · '+line);log=log.slice(0,10);stats()
-  }
+   if(watching()&&autoplay){
+    if(state.phase==='play')watchTimer=setTimeout(requestWatch,900)
+    else pauseWatch()
+   }
+  }else if(watching())pauseWatch()
   return
  }
  fail('無合法應手，請重試')
@@ -434,10 +494,12 @@ function reply(){
 $('confirmMove').onclick=()=>{
  if(state.phase==='review'){
   if(confirm($('result').textContent+'，確定結算？')&&commit(match.settle(state))){
-   book.games.push({...state.settings,lead:match.score(state).lead,time:Date.now()})
-   book.games=book.games.slice(-200);updateBook()
+   if(!shared()){
+    book.games.push({...state.settings,lead:match.score(state).lead,time:Date.now()})
+    book.games=book.games.slice(-200);updateBook()
+   }
    $('status').textContent='結算完成'
-   if(!document.hidden)scanGame()
+   if(!shared()&&!document.hidden)scanGame()
   }
  }else if(pick)human(pick)
 }
@@ -450,15 +512,16 @@ $('pass').onclick=()=>{
  }else if(confirm('確定停一手？'))human('pass')
 }
 $('undo').onclick=()=>{
- if(confirm('回到你上次落子前？')&&commit(match.rewind(state)))$('status').textContent='已悔棋'
+ if(confirm(local()?'雙方同意撤回上一手？':'回到你上次落子前？')&&commit(match.rewind(state)))$('status').textContent='已悔棋'
 }
 $('resign').onclick=()=>{
- if(busy||state.phase!=='play'||!confirm('確定認輸並結束棋局？'))return
- if(commit(match.resign(state,humanColor()))){book.games.push({...state.settings||settings(),lead:-humanColor(),resigned:true,time:Date.now()});book.games=book.games.slice(-200);updateBook();$('prefs').close();$('status').textContent='已認輸，可回看棋局'}
+ if(busy||state.phase!=='play'||!confirm((local()?(state.turn===1?'黑方':'白方'):'')+'確定認輸並結束棋局？'))return
+ if(commit(match.resign(state,humanColor()))){if(!shared()){book.games.push({...state.settings||settings(),lead:-humanColor(),resigned:true,time:Date.now()});book.games=book.games.slice(-200);updateBook()}$('prefs').close();$('status').textContent='已認輸，可回看棋局'}
 }
 $('newGame').onclick=()=>{
  if(!confirm('新局會取代目前棋局。確定開始？'))return
- const next=match.start();next.settings=settings();next.settings.human=Number($('humanColor').value)|| (Math.random()<.5?1:-1)
+ const next=watching()?match.watchGame(...state.settings.watch,$('model').value):local()?match.localGame():match.start()
+ if(!shared())next.settings={...settings(),human:Number($('humanColor').value)|| (Math.random()<.5?1:-1)}
  if(commit(next)){broken=false;renderGame();$('status').textContent='新局已就緒';if(aiToPlay())$('run').click()}
 }
 $('export').onclick=()=>{
@@ -468,6 +531,7 @@ $('export').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function seek(n){
+ if(watching())pauseWatch()
  cursor=n;renderGame()
  $('status').textContent=studying()?'回看不改寫對局':'已返回原局'
  if(aiToPlay())$('run').click()
@@ -487,8 +551,8 @@ $('mode').onclick=()=>{
  if(game){
   try{
    state=match.restore();broken=false
-   if(state.moves.length&&!state.settings)state.settings={level:2,rated:false,model:$('model').value}
-   if(state.settings){
+   if(state.moves.length&&!state.settings)state.settings={level:3,rated:false,model:$('model').value}
+   if(state.settings&&!shared()){
     $('humanColor').value=String(state.settings.human??1)
     $('rated').value=state.settings.rated?'1':'0';$('level').value=String(state.settings.level)
     if(rated()&&state.settings.model!==$('model').value){
@@ -584,7 +648,7 @@ function settings(){
 }
 function rated(){return game&&state.phase!=='finished'&&(state.settings||settings()).rated}
 $('rated').onchange=$('level').onchange=()=>{
- if(!state.moves.length){renderGame();lock(false)}
+ if(!state.moves.length){state.settings=settings();renderGame();lock(false)}
 }
 function download(data,name){
  const a=document.createElement('a')
@@ -664,7 +728,7 @@ function reportMove(r){
  return row
 }
 function showReport(note){
- const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!aiToPlay()&&review.indices(state.moves,humanColor()).length>0
+ const visible=game&&!shared()&&!broken&&!rated()&&!variation&&!studying()&&!aiToPlay()&&review.indices(state.moves,humanColor()).length>0
  $('jump').hidden=$('report').hidden=!visible
  if(!visible){$('report').classList.remove('expanded');shown='';return}
  const key=(humanColor()===1?'':'W:')+state.moves.join(',')
@@ -745,9 +809,11 @@ function refreshLobby(){
  if(saved){
   const n=saved.moves.length,existing=n>0||saved.phase!=='play'
   $('lobbyNew').hidden=!existing
+  $('watchNow').querySelector('strong').textContent=existing?'觀摩新局':'AI 觀摩'
+  $('localPlay').querySelector('strong').textContent=existing?'雙人新局':'雙人對弈'
   for(const el of $('lobbyColors').querySelectorAll('button'))el.setAttribute('aria-pressed',String(Number(el.dataset.color)===lobbyColor))
-  $('playNow').querySelector('strong').textContent=!n?'人機對弈':saved.phase==='finished'?'查看終局':saved.phase==='review'?'確認死子':'繼續對弈'
-  $('saved').textContent=n?(saved.settings?.rated?'計分局':'練習局')+' · 已下 '+n+' 手':'19 路 · '+colorLabel()
+  $('playNow').querySelector('strong').textContent=!existing?'人機對弈':saved.phase==='finished'?'查看終局':saved.phase==='review'?'確認死子':match.isWatch(saved)?'繼續觀摩':'繼續對弈'
+  $('saved').textContent=existing?(match.isWatch(saved)?'AI 觀摩':match.isLocal(saved)?'雙人對弈':saved.settings?.rated?'計分局':'練習局')+' · 已下 '+n+' 手':'19 路 · '+colorLabel()
  }
  $('count').textContent='已練 '+positions.filter(p=>records[p.id]).length+' / '+positions.length+' 題'
  $('today').textContent='今日待練 '+book.lessons.filter(x=>x.due<=Date.now()).length+' 題'
@@ -758,21 +824,23 @@ function enterLobbyChoice(play){
  if(game!==play)$('mode').click()
  window.scrollTo(0,0)
 }
-function startLobbyGame(replace=false){
+function startLobbyGame(replace=false,two=false,watch=false){
  if(busy)return
  try{
   const saved=match.restore()
-  if(replace&&!confirm('開始新局會取代目前棋局，確定？'))return
+  if(replace&&(saved.moves.length||saved.phase!=='play')&&!confirm('開始新局會取代目前棋局，確定？'))return
   if(replace||(!saved.moves.length&&saved.phase==='play')){
-   const next=match.start()
-   next.settings={...settings(),human:lobbyColor|| (Math.random()<.5?1:-1)}
+   const next=watch?match.watchGame(0,0,$('model').value):two?match.localGame():match.start()
+   if(!two&&!watch)next.settings={...settings(),human:lobbyColor|| (Math.random()<.5?1:-1)}
    match.save(next);state=next;broken=false
-   if(game){renderGame();lock(false)}
+   if(game){cursor=null;renderGame();lock(false);$('status').textContent='新局已就緒'}
   }
- }catch{if(replace)return}
+ }catch{if(replace){$('welcome').textContent='無法建立新局，請先備份並檢查儲存空間。';return}}
  enterLobbyChoice(true)
  if(aiToPlay()&&ready&&!busy)$('run').click()
 }
+$('watchNow').onclick=()=>startLobbyGame(true,false,true)
+$('localPlay').onclick=()=>startLobbyGame(true,true)
 $('playNow').onclick=()=>startLobbyGame()
 $('lobbyNew').onclick=()=>startLobbyGame(true)
 $('practiceNow').onclick=()=>enterLobbyChoice(false)
@@ -783,6 +851,7 @@ $('journal').onclick=()=>{
  $('school').scrollIntoView()
 }
 $('home').onclick=()=>{
+ if(watching())pauseWatch()
  $('report').classList.remove('expanded')
  refreshLobby()
  document.body.classList.add('landing')
@@ -795,4 +864,3 @@ lock(true)
 const positions=(await (await fetch('./positions')).text()).trim().split('\n').map(s=>JSON.parse(s))
 for(const p of positions)$('turn').add(new Option('第 '+p.id+' 手後',p.id))
 $('turn').value='76';stats();await storage();await init()
-

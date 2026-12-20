@@ -1,7 +1,9 @@
 import * as go from './match.mjs'
 export const key='go-academy.school.v1'
-export const levels=['輕鬆','進階','挑戰']
-export const caps=[8,48,256]
+export const levels=['初級','進階','挑戰','幼幼班','入門','大師']
+export const caps=[2,16,256,1,2,512]
+export const budgets=[1200,3500,10000,800,1000,30000]
+export function opponentPlan(level){return {visits:caps[level]??2,budget:budgets[level]??1200}}
 export const empty=()=>({lessons:[],attempts:[],games:[]})
 export function classify(board,sign,m){
  if(m==='pass'||m==='PASS')return '收官'
@@ -67,7 +69,7 @@ export function validate(data,ids){
   for(const m of [x.actual,x.first])go.play(s,m==='PASS'?'pass':m)
  }
  for(const x of book.attempts)check(time(x.time)&&typeof x.hit==='boolean'&&tag(x.tag)&&model(x.model)&&typeof x.id==='string')
- for(const x of book.games)check(time(x.time)&&typeof x.rated==='boolean'&&Number.isFinite(x.lead)&&[0,1,2].includes(x.level)&&model(x.model))
+ for(const x of book.games)check(time(x.time)&&typeof x.rated==='boolean'&&Number.isFinite(x.lead)&&[0,1,2,3,4,5].includes(x.level)&&model(x.model))
  if(match){
   check(arr(match.moves,1000)&&arr(match.dead,361))
   go.restore({getItem:()=>JSON.stringify(match)})
@@ -75,4 +77,18 @@ export function validate(data,ids){
  check(practice.records&&typeof practice.records==='object'&&!Array.isArray(practice.records)&&arr(practice.log,10)&&practice.log.every(v=>typeof v==='string'))
  for(const [id,r] of Object.entries(practice.records))check(ids.includes(id)&&typeof r.retry==='boolean'&&time(r.time)&&model(r.model))
  return data
+}
+
+// A single root evaluation can supply policy probabilities without child visits.
+export function replies(list,level,random=Math.random){
+ const searched=list.filter(x=>x.visits>0)
+ const policy=list.filter(x=>Number.isFinite(x.probability)&&x.probability>0)
+ const base=searched.length?searched:policy
+ if(!base.length||![3,4].includes(level)||base[0].move.toLowerCase()==='pass')return base
+ const pool=policy.filter(x=>x.move.toLowerCase()!=='pass').slice(0,level===3?8:3)
+ if(pool.length<2)return base
+ const weights=pool.map(x=>x.probability**(level===3?0.25:0.75))
+ let roll=random()*weights.reduce((a,b)=>a+b,0)
+ const pick=pool.find((_,i)=>(roll-=weights[i])<0)??pool[0]
+ return [pick,...base.filter(x=>x!==pick)]
 }

@@ -97,10 +97,20 @@ body:has(#prefs[open]){overflow:hidden}
 }
 #lobbyColors{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#lobbyColors button{background:white;color:#123e38;border:1px solid #cbd5ca;border-radius:12px;padding:12px 4px;font-size:16px}#lobbyColors button[aria-pressed=true]{background:#dce8dd;border:2px solid #28594a}#lobbyColors small{display:block;font-size:12px}#lobbyNew{grid-column:1/-1}
 body.playing #quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:6px}body.playing #quick>.row,body.playing #quick>#more{display:contents}body.playing #quick button{width:100%;min-width:0;font-size:clamp(12px,3.5vw,15px);padding:8px 3px;white-space:nowrap}body.playing #evaluation{grid-column:1/-1;grid-row:2;font-size:14px;line-height:1.5}body.playing #quick #jump{grid-column:auto}body.playing #quick:has(#jump[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}body.playing #quick:has(#evaluate[hidden]):has(#jump[hidden]){grid-template-columns:1fr}
+#watchLevels{display:flex;gap:8px;margin-top:8px}
+#watchLevels label{display:flex;flex:1;align-items:center;gap:5px;white-space:nowrap;font-size:14px}
+#watchLevels select{flex:1;min-width:0;padding:6px;font-size:16px}
+@media(orientation:landscape) and (max-height:550px){
+ body.playing #actions:has(#autoPlay:not([hidden])){grid-template-columns:1.4fr 1fr 1fr}
+ body.playing #actions:has(#autoPlay:not([hidden])) button{padding-inline:3px;font-size:15px}
+}
+#autoPlay{background:#123e38;color:white}
+#choices #watchNow,#choices #localPlay{padding-right:24px}
+#choices #localPlay small{font-size:12px}
 </style>
 <body class="landing">
 <div id="lobby">
-<div class="mast"><img src="icon-192.png" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.5.2</span></div>
+<div class="mast"><img src="icon-192.png" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.8</span></div>
 <div class="scene">
 <svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
 <defs>
@@ -125,20 +135,23 @@ body.playing #quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));a
 <div><h1>圍棋研習院</h1>一局對弈，一手領悟。</div></div>
 <div id="choices">
 <button id="playNow" disabled><strong>人機對弈</strong><small id="saved">19 路 · 執黑先行</small></button>
-<div id="lobbyColors" aria-label="新局執棋顏色"><button data-color="1" aria-pressed="true">● 執黑<small>先手</small></button><button data-color="-1" aria-pressed="false">○ 執白<small>後手</small></button><button data-color="0" aria-pressed="false">⇄ 隨機<small>不指定</small></button></div><button id="lobbyNew" hidden>開始新局</button>
+<div id="lobbyColors" aria-label="新局執棋顏色"><button data-color="1" aria-pressed="true">● 執黑<small>先手</small></button><button data-color="-1" aria-pressed="false">○ 執白<small>後手</small></button><button data-color="0" aria-pressed="false">⇄ 隨機<small>不指定</small></button></div><button id="lobbyNew" hidden>人機新局</button>
+<button id="localPlay" disabled><strong>雙人對弈</strong><small>同機輪流落子</small></button>
+<button id="watchNow" disabled><strong>AI 觀摩</strong><small>自動對弈 · 逐手看</small></button>
 <button id="practiceNow" disabled><strong>選點練習</strong><small id="count">實戰選點</small></button>
 <button id="journal" disabled><strong>我的研習簿</strong><small id="today">收藏與複習</small></button>
 <small id="welcome" role="status">準備棋盤中…</small>
 </div></div>
 
-<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.5.2</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.8</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><b id="prefsTitle">設定與規則</b><button id="done">完成</button></div>
 <div id="config"><details><summary>棋盤與音效</summary><label><input type="checkbox" id="sound" checked> 落子音效</label><label><input type="checkbox" id="coordinates" checked> 棋盤座標</label><label><input type="checkbox" id="numbers"> 棋子手數</label></details></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
 <small>朱圈為上一手 · 綠圈為你的選點 · 數字為 AI 順位</small></section>
 <aside><div id="game" hidden><div class="row"><strong id="summary"></strong><small id="takes"></small></div>
 <small id="clock">黑 00:00 · 白 00:00</small><small id="colors">你執黑 · AI 執白 · 19 路面積計分 · 貼 7.5 目</small>
-<div class="row" id="settings"><select id="humanColor" aria-label="下一局執棋顏色"><option value="1">下一局執黑</option><option value="-1">下一局執白</option><option value="0">下一局隨機</option></select><select aria-label="對局類型" id="rated"><option value="0">練習局</option><option value="1">計分局</option></select><select aria-label="AI 搜尋上限" id="level"><option value="0">輕鬆</option><option value="1">進階</option><option value="2" selected>挑戰</option></select></div><small id="limits"></small><div class="row" id="actions"><button id="confirmMove">確認落子</button><button id="pass">停一手</button><button id="undo">悔棋</button><button id="replay">回看</button></div>
+<div class="row" id="settings"><select id="humanColor" aria-label="下一局執棋顏色"><option value="1">下一局執黑</option><option value="-1">下一局執白</option><option value="0">下一局隨機</option></select><select aria-label="對局類型" id="rated"><option value="0">練習局</option><option value="1">計分局</option></select><select aria-label="AI 陪練難度" id="level"><option value="3" selected>幼幼班</option><option value="4">入門</option><option value="0">初級</option><option value="1">進階</option><option value="2">挑戰</option><option value="5">大師</option></select></div><small id="limits"></small><div id="watchLevels" hidden><label>● 黑 <select id="blackAI"></select></label><label>○ 白 <select id="whiteAI"></select></label></div>
+<div class="row" id="actions"><button id="autoPlay" hidden>自動播放</button><button id="stepAI" hidden>下一手</button><button id="confirmMove">確認落子</button><button id="pass">停一手</button><button id="undo">悔棋</button><button id="replay">回看</button></div>
 <div id="timeline" hidden><input id="seek" type="range" min="0" aria-label="回看手數"><div class="row"><button id="prev">上一手</button><button id="forward">下一手</button><button id="back">返回原局</button></div></div>
 </div><div class="row"><select id="turn" aria-label="選擇局面"></select><span id="info"></span><button id="next">下一題</button></div>
 <small id="origin">OGS 58758330　19 路 · 面積計分 · 貼 7.5 目</small>

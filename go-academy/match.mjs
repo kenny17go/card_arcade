@@ -2,6 +2,15 @@
 import {GoBoard} from './board.js'
 const cols='ABCDEFGHJKLMNOPQRST'
 export const slot='go-academy.match.v1'
+export const isLocal=s=>s.settings?.local===true
+export const isWatch=s=>Array.isArray(s.settings?.watch)
+export function watchGame(black=0,white=0,model='B6'){
+ return {...start(),settings:{watch:[black,white],human:1,rated:false,level:black,model}}
+}
+export const opponentLevel=s=>isWatch(s)?s.settings.watch[s.turn===1?0:1]:s.settings?.level
+export function localGame(){
+ return {...start(),settings:{local:true,human:1,rated:false,level:3,model:'B6'}}
+}
 export function start(){
  return {board:new GoBoard(Array.from({length:19},()=>Array(19).fill(0))),
   moves:[],turn:1,phase:'play',dead:[],clock:[0,0]}
@@ -73,9 +82,15 @@ export function restore(storage=localStorage){
  if(s.dead.length!==marked.size)throw Error('死子標記不完整')
  if(data.settings){
   const {level,rated,model,human=1}=data.settings
-  if(![0,1,2].includes(level)||typeof rated!=='boolean'||!['B6','B28'].includes(model))throw Error('無效對局設定')
+  if(![0,1,2,3,4,5].includes(level)||typeof rated!=='boolean'||!['B6','B28'].includes(model))throw Error('無效對局設定')
   if(![1,-1].includes(human))throw Error('無效執棋設定')
-  s.settings={level,rated,model,human}
+  if(data.settings.local!==undefined&&(![true,false].includes(data.settings.local)||rated&&data.settings.local))throw Error('無效雙人設定')
+  s.settings={level,rated,model,human,...(data.settings.local?{local:true}:{})}
+  const {watch}=data.settings
+  if(watch!==undefined){
+   if(rated||data.settings.local||!Array.isArray(watch)||watch.length!==2||!watch.every(i=>Number.isInteger(i)&&i>=0&&i<=5))throw Error('無效觀摩設定')
+   s.settings.watch=watch
+  }
  }
  if(data.clock!==undefined){if(!Array.isArray(data.clock)||data.clock.length!==2||!data.clock.every(x=>Number.isFinite(x)&&x>=0))throw Error('無效計時');s.clock=data.clock}
  if(data.resigned!==undefined){if(![1,-1].includes(data.resigned)||!data.finished||s.phase!=='play')throw Error('無效認輸');return resign(s,data.resigned)}
@@ -91,12 +106,12 @@ export function settle(s){
 }
 export function rewind(s){
  if(s.phase!=='play'||!s.moves.length)throw Error('無法悔棋')
- const n=s.moves.slice(0,s.turn===(s.settings?.human??1)?-2:-1).reduce(play,start())
+ const n=s.moves.slice(0,!isLocal(s)&&s.turn===(s.settings?.human??1)?-2:-1).reduce(play,start())
  return {...n,...(s.settings?{settings:s.settings}:{}),clock:s.clock}
 }
 export function sgf(s){
  const coord=m=>point(m).map(x=>String.fromCharCode(97+x)).join('')
- let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:1.0]SZ[19]KM[7.5]PB['+(s.settings?.human===-1?'AI':'Player')+']PW['+(s.settings?.human===-1?'Player':'AI')+']'
+ let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:1.0]SZ[19]KM[7.5]PB['+(isWatch(s)?'AI Black':isLocal(s)?'Black':s.settings?.human===-1?'AI':'Player')+']PW['+(isWatch(s)?'AI White':isLocal(s)?'White':s.settings?.human===-1?'Player':'AI')+']'
  if(s.resigned)header+='RE['+(s.resigned===1?'W':'B')+'+R]'
  else if(s.phase==='finished'){
   const {lead}=score(s)
