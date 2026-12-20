@@ -60,7 +60,7 @@ export function resume(s){
  return s.moves.slice(0,-2).reduce(play,start())
 }
 export function save(s,storage=localStorage){
- storage.setItem(slot,JSON.stringify({v:1,moves:s.moves,dead:s.dead,finished:s.phase==='finished'}))
+ storage.setItem(slot,JSON.stringify({v:1,moves:s.moves,dead:s.dead,finished:s.phase==='finished',settings:s.settings}))
 }
 export function restore(storage=localStorage){
  const raw=storage.getItem(slot)
@@ -71,6 +71,11 @@ export function restore(storage=localStorage){
  const marked=new Set(data.dead)
  for(const m of marked)if(!s.dead.includes(m))s=toggle(s,m)
  if(s.dead.length!==marked.size)throw Error('死子標記不完整')
+ if(data.settings){
+  const {level,rated,model}=data.settings
+  if(![0,1,2].includes(level)||typeof rated!=='boolean'||!['B6','B28'].includes(model))throw Error('無效對局設定')
+  s.settings={level,rated,model}
+ }
  return data.finished===true?settle(s):s
 }
 export function settle(s){
@@ -83,7 +88,7 @@ export function rewind(s){
 }
 export function sgf(s){
  const coord=m=>point(m).map(x=>String.fromCharCode(97+x)).join('')
- let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:0.6]SZ[19]KM[7.5]PB[Black]PW[AI]'
+ let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:1.0]SZ[19]KM[7.5]PB[Black]PW[AI]'
  if(s.phase==='finished'){
   const {lead}=score(s)
   header+='RE['+(lead>0?'B':'W')+'+'+Math.abs(lead)+']'

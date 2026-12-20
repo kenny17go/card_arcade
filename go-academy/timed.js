@@ -4531,7 +4531,7 @@ var OnnxEngine = class extends Engine {
 
 // timed.ts
 var engine;
-self.onmessage = async ({ data: { buffer, moves, budget = 1e4 } }) => {
+self.onmessage = async ({ data: { buffer, moves, budget = 1e4, visits = 256 } }) => {
   try {
     if (buffer) {
       engine = new OnnxEngine({ modelBuffer: new Uint8Array(buffer), wasmPath: new URL("./wasm/", self.location.href).href, executionProviders: ["wasm"], enableCache: false, numThreads: 1 });
@@ -4554,7 +4554,7 @@ self.onmessage = async ({ data: { buffer, moves, budget = 1e4 } }) => {
       a = a.makeMove(sign, [x, y], { preventSuicide: true, preventOverwrite: true, preventKo: true });
     }
     const controller = new AbortController(), start = performance.now();
-    let r = await engine.analyze(a.signMap, { numVisits: 256, nextToPlay: moves.length % 2 ? "W" : "B", history, komi: 7.5, koInfo: a._koInfo, skipCache: true, signal: controller.signal, onProgress: (p) => {
+    let r = await engine.analyze(a.signMap, { numVisits: visits, nextToPlay: moves.length % 2 ? "W" : "B", history, komi: 7.5, koInfo: a._koInfo, skipCache: true, signal: controller.signal, onProgress: (p) => {
       if (!p.completedVisits) return;
       const elapsed = performance.now() - start;
       postMessage({ n: p.completedVisits, list: p.topMoves, lead: p.scoreLead, win: p.winRate });

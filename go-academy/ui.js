@@ -58,7 +58,7 @@ function preview(e){
  lens.style.top=(e.clientY<95?e.clientY+40:e.clientY-90)+'px'
 }
 canvas.onpointerdown=e=>{
- if(busy||(!game&&list.length)||!e.isPrimary||e.button!==0)return
+ if(busy||variation||(!game&&list.length)||!e.isPrimary||e.button!==0)return
  pointer=e.pointerId;canvas.setPointerCapture(pointer);preview(e)
 }
 canvas.onpointermove=preview
@@ -66,7 +66,7 @@ canvas.onlostpointercapture=canvas.onpointercancel=()=>{pointer=null;lens.hidden
 canvas.onpointerup=e=>{
  if(pointer!==e.pointerId)return
  pointer=null;lens.hidden=true
- if(busy||(!game&&list.length))return
+ if(busy||variation||(!game&&list.length))return
  const r=canvas.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*20/r.width)-1,y=Math.round((e.clientY-r.top)*20/r.height)-1
  if(x<0||y<0||x>18||y>18)return
  if(game){selectMove(cols[x]+(19-y));return}
@@ -74,21 +74,28 @@ canvas.onpointerup=e=>{
  catch{$('pick').textContent='這裡不能下，請重新選點。';pick=null;draw()}
 }
 function reset(){
+ clearStudy()
  if(game)return renderGame()
- moves=positions.find(p=>p.id===$('turn').value).moves
+ $('origin').textContent=lesson?'我的收藏 · '+lesson.tag+' · 第 '+(lesson.moves.length+1)+' 手':'OGS 58758330　19 路 · 面積計分 · 貼 7.5 目'
+ if(lesson){if(!$('custom')){const opt=new Option('個人題目','custom');opt.id='custom';opt.disabled=true;$('turn').add(opt)}$('turn').value='custom'}else $('custom')?.remove()
+ moves=lesson?lesson.moves.map((m,i)=>[i%2?'W':'B',m]):positions.find(p=>p.id===$('turn').value).moves
  board=new GoBoard(Array.from({length:19},()=>Array(19).fill(0)))
- for(const [color,m] of moves)board=board.makeMove(color==='B'?1:-1,xy(m),rules)
+ board=moves.map(m=>m[1]).reduce(match.play,match.start()).board
  $('info').textContent=moves.length%2?'輪白':'輪黑'
  list=[];$('result').textContent='';choose(null)
  if(ready)$('status').textContent=$('model').value+' 已就緒'
 }
 function lock(value){
  busy=value
+ for(const id of ['keep','line','daily','openItem','forget','backup','restore'])$(id).disabled=value
+ if(variation){
+  for(const id of ['mode','turn','next','retry','review','model','install','remove','confirmMove','pass','undo','newGame','run','replay','seek','back','prev','forward','daily','openItem','forget','rated','level'])$(id).disabled=true
+  return
+ }
  $('mode').disabled=value
- if(game)gameButtons()
  for(const id of ['turn','next','retry','review','model','install','remove'])$(id).disabled=value
  $('remove').disabled=value||!canRemove
- if(game)return
+ if(game){gameButtons();return}
  $('run').disabled=value||list.length>0
  $('run').textContent=ready?'看老師建議':'重新載入'
 }
@@ -133,27 +140,53 @@ function finish(cut){
  clearTimeout(timer)
  if(cut)stop()
  if(!latest)return fail('未取得有效候選，請重試')
+ if(variation){
+  list=latest.list.filter(a=>a.visits>0).slice(0,3)
+  $('result').textContent='可能回應 · '+list.map(a=>a.move).join('、')+'\n'+localShape(list[0].move)
+  $('status').textContent=$('model').value+' · 試走分析 '+seconds(performance.now()-start)
+  draw();lock(false);return
+ }
  if(whiteToPlay())return reply()
  const {n,win,lead}=latest
  list=latest.list.filter(a=>a.visits>0).slice(0,3)
- const elapsed=seconds(performance.now()-start),id=game?moves.length:$('turn').value,model=$('model').value
+ const elapsed=seconds(performance.now()-start),id=game?moves.length:lesson?.id||$('turn').value,model=$('model').value
  const summary=model+' · 載入 '+loadTime+' · 分析 '+elapsed+' · '+n+' 次搜尋'+(cut?'（限時截取）':'')
  $('status').textContent=summary
- const rate=win>=0&&win<=1?(win*100).toFixed(1)+'%':'超出範圍'
- let lines=['黑勝率 '+rate+'　'+(lead>=0?'黑':'白')+'優 '+Math.abs(lead).toFixed(1)+' 目',...list.map((a,i)=>(i+1)+'　'+a.move+'　搜尋 '+a.visits+' 次')]
+ const rate=win<0||win>1?'超出範圍':win<0.0005?'<0.1%':win>0.9995?'>99.9%':(win*100).toFixed(1)+'%'
+ let lines=['黑勝率估計 '+rate+'　'+(lead>=0?'黑':'白')+'優 '+Math.abs(lead).toFixed(1)+' 目',...list.map((a,i)=>(i+1)+'　'+a.move+'　搜尋 '+a.visits+' 次')]
+ if(n<8)lines.push('本次搜尋量少，候選順位與勝率可能大幅變動。')
  if(pick){
   const rank=list.findIndex(a=>a.move===pick)
   lines.push(rank===0?'與首選相同。想想對手下一手會怎麼應？':(rank>0?'你的選點也在候選中。':'你的選點未列入本次候選，未必是失誤。')+'重試時比較 '+pick+' 和 '+list[0].move+'，哪一手能讓附近的棋連起來？')
   lines.push(localShape(pick))
   if(rank!==0)lines.push(localShape(list[0].move),'氣數只反映局部，還要考慮全盤攻守。')
-  if(!game)records[id]={pick,model,first:list[0].move,retry:rank!==0,time:Date.now()}
+  if(!game){
+   const tag=academy.classify(board,moves.length%2?-1:1,pick)
+   academy.record(book,lesson,id,rank===0,tag,model)
+   updateBook()
+  }
+  if(!game&&!lesson)records[id]={pick,model,first:list[0].move,retry:rank!==0,time:Date.now()}
  }
+ const actualMove=studying()?state.moves[cursor]:pick||lesson?.actual||list[0].move
+ const tag=academy.classify(board,moves.length%2?-1:1,actualMove)
+ lines.push(tag+' · '+academy.prompts[tag])
+ if(lesson)lines.push('收藏時的選點 '+lesson.actual+' · '+lesson.model+' 首選 '+lesson.first)
+ $('lessonTools').hidden=false;$('line').hidden=list[0].move==='PASS'||!ready
  if(game&&studying()){
   const actual=state.moves[cursor]
   lines.push('原局第 '+(cursor+1)+' 手 · '+(actual==='pass'?'停一手':actual))
   if(actual!=='pass'&&actual!==pick)lines.push(localShape(actual))
  }
  if(game&&!studying())lines.push('仍可自由選點，按確認才落子。')
+ if(game&&studying()){
+  const actual=state.moves[cursor].toUpperCase()
+  const best=list[0],played=latest.list.find(x=>x.move===actual&&x.visits>0)
+  if(actual===best.move)lines.push('原局與首選相同。')
+  else if(played&&[played.scoreLead,best.scoreLead].every(Number.isFinite)&&Math.min(played.visits,best.visits)>=3){
+   const diff=(best.scoreLead-played.scoreLead)*(cursor%2?-1:1)
+   lines.push('行棋方視角 · 首選相對原局 '+(diff>=0?'+':'')+diff.toFixed(1)+' 目（搜尋估值，非確定損失）')
+  }else lines.push('兩手的搜尋資料不足，暫不比較目差。')
+ }
  $('result').textContent=lines.join('\n')
  log.unshift(new Date().toLocaleTimeString('zh-TW')+' 第 '+id+' 手 · '+summary+' · '+list[0].move);log=log.slice(0,10)
  stats();draw();lock(false)
@@ -163,10 +196,12 @@ $('run').onclick=()=>{
 
  latest=null;start=performance.now();lock(true);$('status').textContent='分析中…'
  timer=setTimeout(()=>finish(true),budget-250)
- worker.postMessage({moves,budget})
+ const visits=whiteToPlay()?academy.caps[(state.settings||settings()).level]:256
+ worker.postMessage({moves,budget,visits})
 }
-function change(id){$('turn').value=id;reset();lock(false)}
-$('retry').onclick=$('turn').onchange=()=>change($('turn').value)
+function change(id){lesson=null;$('turn').value=id;reset();lock(false)}
+$('retry').onclick=()=>{reset();lock(false)}
+$('turn').onchange=()=>change($('turn').value)
 $('next').onclick=()=>change(positions[($('turn').selectedIndex+1)%positions.length].id)
 $('review').onclick=()=>pending().length?change(pending()[0]):$('status').textContent='尚無待複習題目'
 $('model').onchange=init
@@ -201,7 +236,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V0.6',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.0',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -214,6 +249,11 @@ const studying=()=>cursor!==null
 const whiteToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn===-1
 function gameButtons(){
  const review=state.phase==='review',finished=state.phase==='finished',white=state.turn===-1
+ const active=state.moves.length>0
+ $('rated').disabled=$('level').disabled=busy||active
+ $('limits').textContent=rated()?'計分局 · 不提供提示、悔棋及中途回看':'練習局 · 搜尋上限不代表段位，每手最多約 10 秒'
+ if($('model').value==='B28')$('limits').textContent+='。B28 可能先達時間上限。'
+ if(active&&rated())$('model').disabled=$('remove').disabled=true
  $('actions').hidden=studying()||broken
  $('timeline').hidden=!studying()
  $('confirmMove').hidden=finished
@@ -222,19 +262,20 @@ function gameButtons(){
  $('pass').disabled=busy||(!review&&white)
  $('newGame').disabled=busy
  $('export').disabled=busy||broken||!state.moves.length
- $('undo').hidden=review||finished
+ $('undo').hidden=review||finished||rated()
  $('undo').disabled=busy||!state.moves.length
- $('replay').disabled=busy||!state.moves.length
+ $('replay').hidden=rated();$('replay').disabled=busy||!state.moves.length
  $('prev').disabled=busy||cursor===0
  $('forward').disabled=busy||cursor>=state.moves.length-1
  $('seek').disabled=$('back').disabled=busy
  $('confirmMove').textContent=review?'確認結算':'確認落子'
  $('pass').textContent=review?'恢復對弈':'停一手'
- $('run').hidden=(!studying()&&(review||finished))||broken
+ $('run').hidden=(rated()&&!white&&ready)||(!studying()&&(review||finished))||broken
  $('run').disabled=busy
  $('run').textContent=!ready?'重載引擎':whiteToPlay()?'白棋應手':'看老師建議'
 }
 function renderGame(){
+ clearStudy()
  const view=studying()?state.moves.slice(0,cursor).reduce(match.play,match.start()):state
  list=[];board=view.board;moves=view.moves.map((m,i)=>[i%2?'W':'B',m])
  choose(null)
@@ -255,8 +296,10 @@ function renderGame(){
  gameButtons()
 }
 function commit(next){
+ if(next.moves.length)next.settings=state.settings||settings()
+ if(next.moves.length&&!state.moves.length)next.settings=settings()
  try{match.save(next)}catch{$('status').textContent='無法存檔，操作未生效。請檢查儲存空間。';return false}
- state=next;cursor=null;renderGame();return true
+ state=next;cursor=null;renderGame();lock(false);return true
 }
 function selectMove(m){
  if(broken)return
@@ -268,6 +311,7 @@ function selectMove(m){
  try{
   board.makeMove(moves.length%2?-1:1,match.point(m),rules)
   choose(m)
+  if(list.length){list=[];$('result').textContent='';clearStudy();draw()}
  }catch{choose(null);$('pick').textContent='此點已有棋子、自殺或違反劫規則，請再選。'}
  gameButtons()
 }
@@ -294,7 +338,11 @@ function reply(){
 }
 $('confirmMove').onclick=()=>{
  if(state.phase==='review'){
-  if(confirm($('result').textContent+'，確定結算？')&&commit(match.settle(state)))$('status').textContent='結算完成'
+  if(confirm($('result').textContent+'，確定結算？')&&commit(match.settle(state))){
+   book.games.push({...state.settings,lead:match.score(state).lead,time:Date.now()})
+   book.games=book.games.slice(-200);updateBook()
+   $('status').textContent='結算完成'
+  }
  }else if(pick)human(pick)
 }
 $('pass').onclick=()=>{
@@ -329,18 +377,147 @@ $('prev').onclick=()=>seek(cursor-1)
 $('forward').onclick=()=>seek(cursor+1)
 $('back').onclick=()=>seek(null)
 $('mode').onclick=()=>{
- game=!game;cursor=null
+ game=!game;cursor=null;lesson=null;clearStudy()
+ if(!$('turn').value||$('turn').value==='custom')$('turn').value='76'
  $('mode').textContent=game?'選點練習':'人機對弈'
  $('game').hidden=$('more').hidden=!game
  for(const el of [$('turn').parentElement,document.querySelector('aside>small'),$('retry'),$('stats'),$('review')])el.hidden=game
  $('run').hidden=false
  if(game){
-  try{state=match.restore();broken=false}catch{broken=true;state=match.start()}
+  try{
+   state=match.restore();broken=false
+   if(state.moves.length&&!state.settings)state.settings={level:2,rated:false,model:$('model').value}
+   if(state.settings){
+    $('rated').value=state.settings.rated?'1':'0';$('level').value=String(state.settings.level)
+    if(rated()&&state.settings.model!==$('model').value){
+     if(state.settings.model==='B28'&&$('model').options[1].disabled){
+      game=false;$('mode').textContent='人機對弈';$('game').hidden=$('more').hidden=true
+      for(const el of [$('turn').parentElement,$('origin'),$('retry'),$('stats'),$('review')])el.hidden=false
+      reset();lock(false);$('status').textContent='計分局使用 B28，請先安裝後再續局。';return
+     }
+     $('model').value=state.settings.model
+     return init()
+    }
+   }
+  }catch{broken=true;state=match.start()}
  }
  reset();lock(false)
  $('status').textContent=$('model').value+(ready?' 已就緒':' 待載入')
  if(whiteToPlay()&&ready)$('run').click()
 }
+
+import * as academy from './academy.mjs'
+let book=academy.empty(),lesson=null,variation=null,stored=true
+try{const raw=localStorage.getItem(academy.key);if(raw)book=academy.validate({version:1,book:JSON.parse(raw),practice:{records:{},log:[]}},[]).book}catch{stored=false}
+function showBook(){
+ const due=book.lessons.filter(x=>x.due<=Date.now()).length
+ $('due').textContent='收藏 '+book.lessons.length+' / 100 題 · 今日待練 '+due+' 題'
+ $('progress').textContent=academy.overview(book)
+ $('shelf').hidden=!book.lessons.length
+ $('items').replaceChildren(...book.lessons.map(x=>new Option(x.tag+' · 第 '+(x.moves.length+1)+' 手 · '+(x.due<=Date.now()?'待練':new Date(x.due).toLocaleDateString('zh-TW')),x.id)))
+ if(!stored)$('feedback').textContent='無法讀取學習紀錄，原資料保留。'
+}
+function updateBook(message){
+ try{
+  if(!stored)throw Error()
+  localStorage.setItem(academy.key,JSON.stringify(book))
+  if(message)$('feedback').textContent=message
+ }catch{$('feedback').textContent='研習簿無法儲存，請檢查空間並備份。'}
+ showBook()
+}
+function personal(item){
+ if(game)$('mode').click()
+ lesson=item
+ reset();lock(false)
+ $('status').textContent='先試選，再分析。'
+ canvas.scrollIntoView({block:'start'})
+}
+const current=()=>book.lessons.find(x=>x.id===$('items').value)
+$('openItem').onclick=()=>personal(current())
+$('forget').onclick=()=>{
+ const item=current()
+ if(!confirm('移除此題？已累積的練習次數仍會保留。'))return
+ book.lessons=book.lessons.filter(x=>x!==item)
+ if(lesson===item)change('76')
+ updateBook('已移除')
+}
+$('daily').onclick=()=>{
+ const item=[...book.lessons].sort((a,b)=>a.due-b.due)[0]
+ if(item&&item.due<=Date.now())return personal(item)
+ if(game)$('mode').click()
+ change(pending()[0]||positions.find(p=>!records[p.id])?.id||positions[Math.floor(Date.now()/86400000)%positions.length].id)
+ $('status').textContent='今天沒有到期收藏題，先練這一題。'
+ canvas.scrollIntoView({block:'start'})
+}
+$('keep').onclick=()=>{
+ const first=list[0].move,actual=studying()?state.moves[cursor]:pick||lesson?.actual||first
+ const item=academy.addLesson(book,moves.map(m=>m[1]),actual,first,$('model').value,academy.classify(board,moves.length%2?-1:1,actual))
+ if(lesson)lesson=item
+ updateBook('已收藏。重練與首選一致後，會間隔 1、3、7、14、30 天再複習。')
+ $('items').value=item.id
+ $('status').textContent='已收藏 · '+item.tag
+}
+function clearStudy(){
+ variation=null;$('lessonTools').hidden=true;$('line').textContent='試走老師首選';$('keep').hidden=false
+}
+$('line').onclick=()=>{
+ if(variation){
+  ;({moves,board,pick,list}=variation)
+  $('result').textContent=variation.result;$('pick').textContent=variation.note
+  variation=null;$('line').textContent='試走老師首選';$('keep').hidden=false
+  $('status').textContent='已回到原局';draw();lock(false);return
+ }
+ const m=list[0].move
+ if(m==='PASS')return
+ const sign=moves.length%2?-1:1
+ const after=board.makeMove(sign,match.point(m),rules)
+ variation={moves,board,pick,list,result:$('result').textContent,note:$('pick').textContent}
+ board=after;moves=[...moves,[sign===1?'B':'W',m]]
+ list=[];choose(null);$('pick').textContent='試走 '+m+' · 以下是對手的可能回應'
+ $('result').textContent='';$('keep').hidden=true;$('line').textContent='回到原局'
+ lock(false);$('run').onclick()
+}
+function settings(){
+ return {rated:$('rated').value==='1',level:Number($('level').value),model:$('model').value}
+}
+function rated(){return game&&state.phase!=='finished'&&(state.settings||settings()).rated}
+$('rated').onchange=$('level').onchange=()=>{
+ if(!state.moves.length){renderGame();lock(false)}
+}
+function download(data,name){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+ a.download=name;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+$('backup').onclick=()=>{
+ try{
+  const data={version:1,book,practice:{records,log},match:JSON.parse(localStorage.getItem(match.slot))}
+  academy.validate(data,positions.map(p=>p.id))
+  download(data,'GoAcademy-'+Date.now()+'.json')
+ }catch{$('feedback').textContent='無法建立有效備份，請檢查本機資料。'}
+}
+$('restore').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(!f)return
+ try{
+  if(f.size>5000000)throw Error()
+  const data=academy.validate(JSON.parse(await f.text()),positions.map(p=>p.id))
+  if(busy||!confirm('還原 '+data.book.lessons.length+' 題、'+data.book.games.length+' 局結算紀錄，並取代本機進度？'))return
+  const entries=[[key,data.practice],[academy.key,data.book],[match.slot,data.match]]
+  const original=entries.map(([k])=>[k,localStorage.getItem(k)])
+  try{
+   for(const [k,v] of entries)v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))
+  }catch(err){
+   for(const [k] of entries)localStorage.removeItem(k)
+   for(const [k,v] of original)if(v!==null)localStorage.setItem(k,v)
+   throw err
+  }
+  location.reload()
+ }catch{$('feedback').textContent='還原失敗，請檢查格式與儲存空間。'}
+}
+showBook()
 
 lock(true)
 const positions=(await (await fetch('./positions')).text()).trim().split('\n').map(s=>JSON.parse(s))
