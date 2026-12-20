@@ -127,7 +127,7 @@ async function init(){
    if(d.error)return fail(d.error)
    if(d.n>0&&Number.isFinite(d.lead)&&Number.isFinite(d.win)&&d.list?.some(a=>a.visits>0))latest=d
    if(d.done)finish(false)
-   else $('status').textContent=model+' 分析中 · '+d.n+' 次搜尋'
+   else $('status').textContent='思考中…'
   }
   w.postMessage({buffer},[buffer])
  }catch(e){fail(String(e))}
@@ -197,7 +197,7 @@ function finish(cut){
 $('run').onclick=()=>{
  if(!ready)return init()
 
- latest=null;start=performance.now();lock(true);$('status').textContent='分析中…'
+ latest=null;start=performance.now();lock(true);$('status').textContent='思考中…'
  timer=setTimeout(()=>finish(true),budget-250)
  const visits=whiteToPlay()?academy.caps[(state.settings||settings()).level]:256
  worker.postMessage({moves,budget,visits})
