@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#123e38">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<title>圍棋研習院 · 選點練習</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;background:#f5f3ec;color:#153832;font:16px/1.5 system-ui;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:12px}b{font: bold 23px serif}small,#stats,#log{font-size:13px;color:#506761}main{display:grid;gap:16px}section{min-width:0}canvas{display:block;width:100%;border-radius:10px;box-shadow:0 4px 14px #50260022;touch-action:pinch-zoom}
+button,select,summary{cursor:pointer;min-height:44px;font:inherit;color:inherit;padding:8px 12px;border:1px solid #ccd6cc;border-radius:10px;background:white;touch-action:manipulation}
+button:disabled,select:disabled{opacity:.48}#run{background:#123e38;color:white;flex:1}#info{flex:1}aside{background:#fff;border-radius:16px;padding:14px;align-self:start;min-width:0}p{margin:10px 0}#status{color:#88501a;overflow-wrap:anywhere}#log{white-space:pre-line}details{margin-top:12px}summary{background:#eff4ef;border:0}#result{font-variant-numeric:tabular-nums;white-space:pre-line}#tools{margin-top:10px}
+@media(min-width:780px),(orientation:landscape) and (min-width:560px){main{grid-template-columns:min(57%,calc(100dvh - 80px)) 1fr}section{position:sticky;top:8px;align-self:start}}
+footer{margin:20px 0}a{color:#175a4d;display:inline-block;padding:10px 0}#lens{position:fixed;pointer-events:none;background:#123e38;color:white;padding:8px 16px;border-radius:10px;font-size:22px;z-index:2}</style>
+<header><b>圍棋研習院</b><small>GO ACADEMY　V0.5.1</small><small id="offline">檢查離線狀態</small></header>
+<output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
+<small>朱圈為上一手 · 綠圈為你的選點 · 數字為 AI 順位</small></section>
+<aside><div class="row"><select id="turn" aria-label="選擇局面"></select><span id="info"></span><button id="next">下一題</button></div>
+<small>OGS 58758330　19 路 · 面積計分 · 貼 7.5 目</small>
+<p id="pick">先在棋盤試選一點，再看老師怎麼下。</p>
+<div class="row"><select id="model" aria-label="分析模型"><option>B6</option><option disabled>B28</option></select><button id="run" disabled>看老師建議</button><button id="retry">重試</button></div>
+<p id="status" role="status">準備 B6</p><div id="result"></div>
+<p id="stats"></p><button id="review">複習不同選點</button>
+<details><summary>大師 AI · B28 選配下載</summary><p id="storage"></p>
+<div class="row"><button id="install">下載約 44 MB</button><button id="remove" disabled>移除 B28</button></div>
+<small>解壓後約 75 MB。安裝期間需額外空間，移除不影響練習紀錄。</small></details>
+<details><summary>本機測試紀錄</summary><button id="copy">複製測試紀錄</button><p id="log"></p><small>保留最近 10 次。勝率與目差是局面估計，低搜尋量時可能不穩定。</small></details>
+</aside></main><footer><small>練習採面積計分，原局為日本規則貼 6.5 目。<br>Kaya 改作 · AGPL-3.0 · 無擔保　<a href="source.zip" download>下載對應原始碼</a>　<a href="NOTICE.txt">授權與來源</a>　<a href="LICENSE">AGPL</a></small></footer><script type="module" src="ui.js"></script></html>
