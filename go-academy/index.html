@@ -77,6 +77,7 @@ body:has(#prefs[open]){overflow:hidden}
  }
  body.playing:not(.landing) main{display:contents}
  body.playing main section{grid-area:1/1/3/2;top:var(--top)}
+ body.playing:has(#report.expanded) main section{position:static}
  body.playing header{grid-area:1/2;margin:0;gap:5px}
  body.playing aside{grid-area:2/2;align-self:center;margin-top:6px}
  body.playing #report{grid-column:1/-1}
@@ -97,7 +98,7 @@ body:has(#prefs[open]){overflow:hidden}
 </style>
 <body class="landing">
 <div id="lobby">
-<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.3</span></div>
+<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.4</span></div>
 <div class="scene">
 <svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
 <defs>
@@ -127,7 +128,7 @@ body:has(#prefs[open]){overflow:hidden}
 <small id="welcome" role="status">準備棋盤中…</small>
 </div></div>
 
-<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.3</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.4</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><b id="prefsTitle">設定與規則</b><button id="done">完成</button></div>
 <div id="config"></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
