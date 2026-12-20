@@ -95,10 +95,11 @@ body:has(#prefs[open]){overflow:hidden}
  body.playing #pick{margin:5px 0}
  body.playing #actions{gap:5px;margin-top:5px}
 }
+#lobbyColors{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#lobbyColors button{background:white;color:#123e38;border:1px solid #cbd5ca;border-radius:12px;padding:12px 4px;font-size:16px}#lobbyColors button[aria-pressed=true]{background:#dce8dd;border:2px solid #28594a}#lobbyColors small{display:block;font-size:12px}#lobbyNew{grid-column:1/-1}
 </style>
 <body class="landing">
 <div id="lobby">
-<div class="mast"><img src="icon-192.png" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.5</span></div>
+<div class="mast"><img src="icon-192.png" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.5.1.1</span></div>
 <div class="scene">
 <svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
 <defs>
@@ -123,12 +124,13 @@ body:has(#prefs[open]){overflow:hidden}
 <div><h1>圍棋研習院</h1>一局對弈，一手領悟。</div></div>
 <div id="choices">
 <button id="playNow" disabled><strong>人機對弈</strong><small id="saved">19 路 · 執黑先行</small></button>
+<div id="lobbyColors" aria-label="新局執棋顏色"><button data-color="1" aria-pressed="true">● 執黑<small>先手</small></button><button data-color="-1" aria-pressed="false">○ 執白<small>後手</small></button><button data-color="0" aria-pressed="false">⇄ 隨機<small>不指定</small></button></div><button id="lobbyNew" hidden>開始新局</button>
 <button id="practiceNow" disabled><strong>選點練習</strong><small id="count">實戰選點</small></button>
 <button id="journal" disabled><strong>我的研習簿</strong><small id="today">收藏與複習</small></button>
 <small id="welcome" role="status">準備棋盤中…</small>
 </div></div>
 
-<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.5</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.5.1.1</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><b id="prefsTitle">設定與規則</b><button id="done">完成</button></div>
 <div id="config"><details><summary>棋盤與音效</summary><label><input type="checkbox" id="sound" checked> 落子音效</label><label><input type="checkbox" id="coordinates" checked> 棋盤座標</label><label><input type="checkbox" id="numbers"> 棋子手數</label></details></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>

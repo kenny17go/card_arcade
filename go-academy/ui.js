@@ -279,7 +279,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1.5',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.5.1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -302,7 +302,7 @@ const aiToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn!
 // Keep the original controls and handlers when moving between practice and play.
 const panels=[
  ['config',[$('settings'),$('limits'),$('model'),$('secondary')]],
- ['rules',[document.querySelector('#game>small'),$('secondary').querySelector('small'),document.querySelector('main section small')]],
+ ['rules',[$('colors'),$('secondary').querySelector('small'),document.querySelector('main section small')]],
  ['extras',[...document.querySelectorAll('aside>details'),$('offline')]]
 ].flatMap(([id,nodes])=>nodes.map(node=>{
  const slot=document.createComment(node.id)
@@ -727,13 +727,27 @@ async function scanGame(){
 }
 $('scan').onclick=scanGame
 
+let lobbyColor=1
+try{const v=localStorage.getItem('go-academy.color.v1');if(v!==null&&[1,-1,0].includes(Number(v)))lobbyColor=Number(v)}catch{}
+function colorLabel(){return lobbyColor===1?'玩家先行':lobbyColor===-1?'AI 先行':'隨機決定先後手'}
+function selectLobbyColor(v){
+ lobbyColor=v
+ try{localStorage.setItem('go-academy.color.v1',String(v))}catch{}
+ for(const el of $('lobbyColors').querySelectorAll('button'))el.setAttribute('aria-pressed',String(Number(el.dataset.color)===v))
+ $('humanColor').value=String(v)
+ refreshLobby()
+}
+for(const el of $('lobbyColors').querySelectorAll('button'))el.onclick=()=>selectLobbyColor(Number(el.dataset.color))
+$('humanColor').onchange=()=>selectLobbyColor(Number($('humanColor').value))
 function refreshLobby(){
  let saved
  try{saved=match.restore()}catch{$('saved').textContent='存局讀取異常，請先備份'}
  if(saved){
-  const n=saved.moves.length
+  const n=saved.moves.length,existing=n>0||saved.phase!=='play'
+  $('lobbyNew').hidden=!existing
+  for(const el of $('lobbyColors').querySelectorAll('button'))el.setAttribute('aria-pressed',String(Number(el.dataset.color)===lobbyColor))
   $('playNow').querySelector('strong').textContent=!n?'人機對弈':saved.phase==='finished'?'查看終局':saved.phase==='review'?'確認死子':'繼續對弈'
-  $('saved').textContent=n?(saved.settings?.rated?'計分局':'練習局')+' · 已下 '+n+' 手':'19 路 · 執黑先行'
+  $('saved').textContent=n?(saved.settings?.rated?'計分局':'練習局')+' · 已下 '+n+' 手':'19 路 · '+colorLabel()
  }
  $('count').textContent='已練 '+positions.filter(p=>records[p.id]).length+' / '+positions.length+' 題'
  $('today').textContent='今日待練 '+book.lessons.filter(x=>x.due<=Date.now()).length+' 題'
@@ -744,7 +758,23 @@ function enterLobbyChoice(play){
  if(game!==play)$('mode').click()
  window.scrollTo(0,0)
 }
-$('playNow').onclick=()=>enterLobbyChoice(true)
+function startLobbyGame(replace=false){
+ if(busy)return
+ try{
+  const saved=match.restore()
+  if(replace&&!confirm('開始新局會取代目前棋局，確定？'))return
+  if(replace||(!saved.moves.length&&saved.phase==='play')){
+   const next=match.start()
+   next.settings={...settings(),human:lobbyColor|| (Math.random()<.5?1:-1)}
+   match.save(next);state=next;broken=false
+   if(game){renderGame();lock(false)}
+  }
+ }catch{if(replace)return}
+ enterLobbyChoice(true)
+ if(aiToPlay()&&ready&&!busy)$('run').click()
+}
+$('playNow').onclick=()=>startLobbyGame()
+$('lobbyNew').onclick=()=>startLobbyGame(true)
 $('practiceNow').onclick=()=>enterLobbyChoice(false)
 $('journal').onclick=()=>{
  document.body.classList.remove('landing')
