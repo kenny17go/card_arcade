@@ -4542,6 +4542,14 @@ self.onmessage = async ({ data: { buffer, moves, budget = 1e4 } }) => {
     let a = new GoBoard(Array.from({ length: 19 }, () => Array(19).fill(0))), history = [];
     for (let [p, m] of moves) {
       let sign = p === "B" ? 1 : -1, x = "ABCDEFGHJKLMNOPQRST".indexOf(m[0]), y = 19 - Number(m.slice(1));
+      if (m === "pass") {
+        history.push({ x: -1, y: -1, sign });
+        const prev = a;
+        a = a.clone();
+        a._koInfo = { sign: 0, vertex: [-1, -1] };
+        Object.defineProperty(a.signMap, "previous", { value: prev });
+        continue;
+      }
       history.push({ x, y, sign });
       a = a.makeMove(sign, [x, y], { preventSuicide: true, preventOverwrite: true, preventKo: true });
     }

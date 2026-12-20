@@ -1,0 +1,93 @@
+// V0.6 practice rules. Replay from moves, never trust a persisted board.
+import {GoBoard} from './board.js'
+const cols='ABCDEFGHJKLMNOPQRST'
+export const slot='go-academy.match.v1'
+export function start(){
+ return {board:new GoBoard(Array.from({length:19},()=>Array(19).fill(0))),
+  moves:[],turn:1,phase:'play',dead:[]}
+}
+export function point(move){
+ if(typeof move!=='string'||! /^[A-HJ-T]([1-9]|1[0-9])$/.test(move))throw Error('座標無效')
+ return [cols.indexOf(move[0]),19-Number(move.slice(1))]
+}
+export function play(s,move){
+ if(s.phase!=='play')throw Error('請先處理終局')
+ let board
+ if(move==='pass'){
+  board=s.board.clone()
+  board._koInfo={sign:0,vertex:[-1,-1]}
+ }else{
+  board=s.board.makeMove(s.turn,point(move),{preventKo:true,preventSuicide:true,preventOverwrite:true})
+ }
+ return {board,turn:-s.turn,moves:[...s.moves,move],dead:[],
+  phase:move==='pass'&&s.moves.at(-1)==='pass'?'review':'play'}
+}
+export function toggle(s,move){
+ if(s.phase!=='review')throw Error('尚未進入死子確認')
+ const p=point(move)
+ if(!s.board.get(p))throw Error('請選棋子')
+ const dead=new Set(s.dead)
+ const remove=dead.has(move)
+ for(const [x,y] of s.board.getChain(p)){
+  const m=cols[x]+(19-y)
+  if(remove)dead.delete(m)
+  else dead.add(m)
+ }
+ return {...s,dead:[...dead]}
+}
+export function score(s){
+ if(!['review','finished'].includes(s.phase))throw Error('尚未進入死子確認')
+ const b=s.board.clone()
+ for(const m of s.dead)b.set(point(m),0)
+ const seen=new Set(),area=[0,0,0]
+ for(let y=0;y<19;y++)for(let x=0;x<19;x++){
+  const sign=b.get([x,y])
+  if(sign){area[sign+1]++;continue}
+  if(seen.has(y*19+x))continue
+  const region=[[x,y]],colors=new Set()
+  seen.add(y*19+x)
+  for(const p of region)for(const q of b.getNeighbors(p)){
+   const c=b.get(q),id=q[1]*19+q[0]
+   if(c)colors.add(c)
+   else if(!seen.has(id)){seen.add(id);region.push(q)}
+  }
+  area[colors.size===1?[...colors][0]+1:1]+=region.length
+ }
+ return {black:area[2],white:area[0]+7.5,neutral:area[1],lead:area[2]-area[0]-7.5}
+}
+export function resume(s){
+ if(s.phase!=='review')throw Error('尚未停兩手')
+ return s.moves.slice(0,-2).reduce(play,start())
+}
+export function save(s,storage=localStorage){
+ storage.setItem(slot,JSON.stringify({v:1,moves:s.moves,dead:s.dead,finished:s.phase==='finished'}))
+}
+export function restore(storage=localStorage){
+ const raw=storage.getItem(slot)
+ if(raw===null)return start()
+ const data=JSON.parse(raw)
+ if(data?.v!==1||!Array.isArray(data.moves)||!Array.isArray(data.dead))throw Error('存檔格式不符')
+ let s=data.moves.reduce(play,start())
+ const marked=new Set(data.dead)
+ for(const m of marked)if(!s.dead.includes(m))s=toggle(s,m)
+ if(s.dead.length!==marked.size)throw Error('死子標記不完整')
+ return data.finished===true?settle(s):s
+}
+export function settle(s){
+ if(s.phase!=='review')throw Error('尚未確認死子')
+ return {...s,phase:'finished'}
+}
+export function rewind(s){
+ if(s.phase!=='play'||!s.moves.length)throw Error('無法悔棋')
+ return s.moves.slice(0,s.turn===1?-2:-1).reduce(play,start())
+}
+export function sgf(s){
+ const coord=m=>point(m).map(x=>String.fromCharCode(97+x)).join('')
+ let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:0.6]SZ[19]KM[7.5]PB[Black]PW[AI]'
+ if(s.phase==='finished'){
+  const {lead}=score(s)
+  header+='RE['+(lead>0?'B':'W')+'+'+Math.abs(lead)+']'
+ }
+ return header+s.moves.map((m,i)=>';'+(i%2?'W':'B')+'['+(m==='pass'?'':coord(m))+']').join('')+
+ (s.dead.length?'MA'+s.dead.map(m=>'['+coord(m)+']').join(''):'')+')'
+}

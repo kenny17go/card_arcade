@@ -1,4 +1,4 @@
-Go Academy V0.5.1 · 2026-12-20
+Go Academy V0.6 · 2026-12-20
 Modified Kaya engine and board (AGPL-3.0), © 2025–2026 Hadim.
 https://github.com/kaya-go/kaya/tree/466314fd656629a1be31cfc9e51dbc7f14ad920b
 Modifications include area and ladder features, history, timed Worker and mobile UI.
