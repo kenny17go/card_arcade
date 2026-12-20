@@ -4,7 +4,7 @@ const cols='ABCDEFGHJKLMNOPQRST'
 export const slot='go-academy.match.v1'
 export function start(){
  return {board:new GoBoard(Array.from({length:19},()=>Array(19).fill(0))),
-  moves:[],turn:1,phase:'play',dead:[]}
+  moves:[],turn:1,phase:'play',dead:[],clock:[0,0]}
 }
 export function point(move){
  if(typeof move!=='string'||! /^[A-HJ-T]([1-9]|1[0-9])$/.test(move))throw Error('座標無效')
@@ -19,7 +19,7 @@ export function play(s,move){
  }else{
   board=s.board.makeMove(s.turn,point(move),{preventKo:true,preventSuicide:true,preventOverwrite:true})
  }
- return {board,turn:-s.turn,moves:[...s.moves,move],dead:[],
+ return {...s,board,turn:-s.turn,moves:[...s.moves,move],dead:[],
   phase:move==='pass'&&s.moves.at(-1)==='pass'?'review':'play'}
 }
 export function toggle(s,move){
@@ -57,10 +57,10 @@ export function score(s){
 }
 export function resume(s){
  if(s.phase!=='review')throw Error('尚未停兩手')
- return s.moves.slice(0,-2).reduce(play,start())
+ return {...s.moves.slice(0,-2).reduce(play,start()),...(s.settings?{settings:s.settings}:{}),clock:s.clock}
 }
 export function save(s,storage=localStorage){
- storage.setItem(slot,JSON.stringify({v:1,moves:s.moves,dead:s.dead,finished:s.phase==='finished',settings:s.settings}))
+ storage.setItem(slot,JSON.stringify({v:1,moves:s.moves,dead:s.dead,finished:s.phase==='finished',settings:s.settings,clock:s.clock,resigned:s.resigned}))
 }
 export function restore(storage=localStorage){
  const raw=storage.getItem(slot)
@@ -72,11 +72,18 @@ export function restore(storage=localStorage){
  for(const m of marked)if(!s.dead.includes(m))s=toggle(s,m)
  if(s.dead.length!==marked.size)throw Error('死子標記不完整')
  if(data.settings){
-  const {level,rated,model}=data.settings
+  const {level,rated,model,human=1}=data.settings
   if(![0,1,2].includes(level)||typeof rated!=='boolean'||!['B6','B28'].includes(model))throw Error('無效對局設定')
-  s.settings={level,rated,model}
+  if(![1,-1].includes(human))throw Error('無效執棋設定')
+  s.settings={level,rated,model,human}
  }
+ if(data.clock!==undefined){if(!Array.isArray(data.clock)||data.clock.length!==2||!data.clock.every(x=>Number.isFinite(x)&&x>=0))throw Error('無效計時');s.clock=data.clock}
+ if(data.resigned!==undefined){if(![1,-1].includes(data.resigned)||!data.finished||s.phase!=='play')throw Error('無效認輸');return resign(s,data.resigned)}
  return data.finished===true?settle(s):s
+}
+export function resign(s,color){
+ if(s.phase!=='play'||![1,-1].includes(color))throw Error('無法認輸')
+ return {...s,phase:'finished',resigned:color}
 }
 export function settle(s){
  if(s.phase!=='review')throw Error('尚未確認死子')
@@ -84,12 +91,14 @@ export function settle(s){
 }
 export function rewind(s){
  if(s.phase!=='play'||!s.moves.length)throw Error('無法悔棋')
- return s.moves.slice(0,s.turn===1?-2:-1).reduce(play,start())
+ const n=s.moves.slice(0,s.turn===(s.settings?.human??1)?-2:-1).reduce(play,start())
+ return {...n,...(s.settings?{settings:s.settings}:{}),clock:s.clock}
 }
 export function sgf(s){
  const coord=m=>point(m).map(x=>String.fromCharCode(97+x)).join('')
- let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:1.0]SZ[19]KM[7.5]PB[Black]PW[AI]'
- if(s.phase==='finished'){
+ let header='(;GM[1]FF[4]CA[UTF-8]AP[GoAcademy:1.0]SZ[19]KM[7.5]PB['+(s.settings?.human===-1?'AI':'Player')+']PW['+(s.settings?.human===-1?'Player':'AI')+']'
+ if(s.resigned)header+='RE['+(s.resigned===1?'W':'B')+'+R]'
+ else if(s.phase==='finished'){
   const {lead}=score(s)
   header+='RE['+(lead>0?'B':'W')+'+'+Math.abs(lead)+']'
  }

@@ -4,15 +4,15 @@ import {play,start} from './match.mjs'
 import {classify} from './academy.mjs'
 export const cacheKey='go-academy.review.v1'
 export const label=m=>m==='pass'?'停手':m
-export const indices=moves=>moves.flatMap((m,i)=>i%2===0&&m!=='pass'?[i]:[])
+export const indices=(moves,human=1)=>moves.flatMap((m,i)=>i%2===(human===1?0:1)&&m!=='pass'?[i]:[])
 export const ranked=rows=>rows.filter(r=>Number.isFinite(r.gap)&&r.gap>0).sort((a,b)=>b.gap-a.gap||a.i-b.i)
 export const targets=rows=>ranked(rows).slice(0,3)
-export function previous(moves){
+export function previous(moves,human=1){
  try{
   const report=JSON.parse(localStorage.getItem(cacheKey))
-  if(report?.key===moves.join(',')&&Array.isArray(report.rows)&&report.rows.every((r,j)=>r.i===indices(moves)[j]&&r.actual===moves[r.i]))return report
+  if(report?.key===(human===1?'':'W:')+moves.join(',')&&Array.isArray(report.rows)&&report.rows.every((r,j)=>r.i===indices(moves,human)[j]&&r.actual===moves[r.i]))return report
  }catch{}
- return {key:moves.join(','),rows:[]}
+ return {key:(human===1?'':'W:')+moves.join(','),rows:[]}
 }
 export function save(report){
  try{localStorage.setItem(cacheKey,JSON.stringify(report));return true}catch{return false}
@@ -23,7 +23,7 @@ export function compute(i,actual,best,tag,root,played,alternative){
  if(!played||!alternative||played.n!==alternative.n||played.n<2||
   ![played.lead,alternative.lead].every(x=>Number.isFinite(x)&&Math.abs(x)<=368.5))return row
  // Both post-move scores use Black's perspective. Compare the same search effort.
- return {...row,gap:Number((alternative.lead-played.lead).toFixed(1)),pair:played.n,
+ return {...row,gap:Number(((alternative.lead-played.lead)*(i%2?-1:1)).toFixed(1)),pair:played.n,
   played:played.lead,alternative:alternative.lead}
 }
 export async function examine(moves,i,ask,model){
@@ -33,14 +33,14 @@ export async function examine(moves,i,ask,model){
  const first=root.list.find(x=>x.visits>0)
  if(!first||!Number.isFinite(root.lead))throw Error('搜尋不足，未取得有效候選')
  const best=first.move==='PASS'?'pass':first.move
- const tag=classify(s.board,1,actual)
+ const tag=classify(s.board,s.turn,actual)
  const candidate=play(s,best)
  if(best===actual||candidate.phase==='review')return compute(i,actual,best,tag,root)
- const after=await ask([...history,['B',actual]],2)
- const other=await ask([...history,['B',best]],2)
+ const after=await ask([...history,[i%2?'W':'B',actual]],2)
+ const other=await ask([...history,[i%2?'W':'B',best]],2)
  return compute(i,actual,best,tag,root,after,other)
 }
-export async function scan(moves,report,deep,signal,progress){
+export async function scan(moves,report,deep,signal,progress,human=1){
  let w
  function request(data,transfer=[]){
   return new Promise((resolve,reject)=>{
@@ -72,7 +72,7 @@ export async function scan(moves,report,deep,signal,progress){
   await request({buffer},[buffer])
  }
  try{
-  const todo=indices(moves).slice(report.rows.length)
+  const todo=indices(moves,human).slice(report.rows.length)
   if(todo.length)await open('B6')
   for(const i of todo){
    progress('B6 掃描第 '+(i+1)+' 手')

@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#123e38">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>圍棋研習院 · 對弈與選點練習</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1080px;background:#f5f3ec;color:#153832;font:16px/1.5 system-ui;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
@@ -53,7 +53,7 @@ body.playing #status{margin:6px 0 0}
 body.playing #more .row{margin:0}
 #quick{display:flex;gap:8px}
 #quick>.row,#quick>#more{flex:1;min-width:0}
-#quick>.row:has(#run[hidden]),#quick>#more:has(#jump[hidden]){display:none}
+#quick>.row:has(#run[hidden]),#quick>#more:has(#jump[hidden]):has(#evaluate[hidden]):has(#evaluation[hidden]){display:none}
 body:not(.playing) #quick>.row{display:flex}
 #prefs{width:min(430px,94vw);max-height:85dvh;color:inherit;border:0;padding:16px;border-radius:20px;overscroll-behavior:contain}
 #prefs::backdrop{background:#082e29aa}
@@ -98,7 +98,7 @@ body:has(#prefs[open]){overflow:hidden}
 </style>
 <body class="landing">
 <div id="lobby">
-<div class="mast"><img src="icon.svg" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.4</span></div>
+<div class="mast"><img src="icon-192.png" alt="" width="34" height="34"> GO ACADEMY <span>V1.1.5</span></div>
 <div class="scene">
 <svg aria-hidden="true" viewBox="0 0 400 302" preserveAspectRatio="xMidYMax slice">
 <defs>
@@ -128,21 +128,21 @@ body:has(#prefs[open]){overflow:hidden}
 <small id="welcome" role="status">準備棋盤中…</small>
 </div></div>
 
-<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.4</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
+<header><button id="home">首頁</button><div><b>圍棋研習院</b><small>GO ACADEMY　V1.1.5</small></div><a href="#school">研習簿</a><button id="mode" disabled>人機對弈</button><strong id="matchLabel"></strong><button id="options" aria-haspopup="dialog">設定與規則</button></header>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><b id="prefsTitle">設定與規則</b><button id="done">完成</button></div>
-<div id="config"></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
+<div id="config"><details><summary>棋盤與音效</summary><label><input type="checkbox" id="sound" checked> 落子音效</label><label><input type="checkbox" id="coordinates" checked> 棋盤座標</label><label><input type="checkbox" id="numbers"> 棋子手數</label></details></div><details><summary>對弈規則與標記</summary><div id="rules"></div></details><div id="extras"></div></dialog>
 <output hidden id="lens"></output><main><section><canvas width="1200" height="1200" aria-label="十九路棋盤"></canvas>
 <small>朱圈為上一手 · 綠圈為你的選點 · 數字為 AI 順位</small></section>
 <aside><div id="game" hidden><div class="row"><strong id="summary"></strong><small id="takes"></small></div>
-<small>你執黑 · AI 執白 · 19 路面積計分 · 貼 7.5 目</small>
-<div class="row" id="settings"><select aria-label="對局類型" id="rated"><option value="0">練習局</option><option value="1">計分局</option></select><select aria-label="AI 搜尋上限" id="level"><option value="0">輕鬆 · 8 次</option><option value="1">進階 · 48 次</option><option value="2" selected>挑戰 · 256 次</option></select></div><small id="limits"></small><div class="row" id="actions"><button id="confirmMove">確認落子</button><button id="pass">停一手</button><button id="undo">悔棋</button><button id="replay">回看</button></div>
+<small id="clock">黑 00:00 · 白 00:00</small><small id="colors">你執黑 · AI 執白 · 19 路面積計分 · 貼 7.5 目</small>
+<div class="row" id="settings"><select id="humanColor" aria-label="下一局執棋顏色"><option value="1">下一局執黑</option><option value="-1">下一局執白</option><option value="0">下一局隨機</option></select><select aria-label="對局類型" id="rated"><option value="0">練習局</option><option value="1">計分局</option></select><select aria-label="AI 搜尋上限" id="level"><option value="0">輕鬆</option><option value="1">進階</option><option value="2" selected>挑戰</option></select></div><small id="limits"></small><div class="row" id="actions"><button id="confirmMove">確認落子</button><button id="pass">停一手</button><button id="undo">悔棋</button><button id="replay">回看</button></div>
 <div id="timeline" hidden><input id="seek" type="range" min="0" aria-label="回看手數"><div class="row"><button id="prev">上一手</button><button id="forward">下一手</button><button id="back">返回原局</button></div></div>
 </div><div class="row"><select id="turn" aria-label="選擇局面"></select><span id="info"></span><button id="next">下一題</button></div>
 <small id="origin">OGS 58758330　19 路 · 面積計分 · 貼 7.5 目</small>
 <p id="pick">先在棋盤試選一點，再看老師怎麼下。</p>
 <div id="quick"><div class="row"><select id="model" aria-label="分析模型"><option>B6</option><option disabled>B28</option></select><button id="run" disabled>看老師建議</button><button id="retry">重試</button></div>
-<div id="more" hidden><button hidden id="jump">整盤覆盤</button></div></div><small id="offline">檢查離線狀態</small><p id="status" role="status">準備 B6</p><div id="result"></div>
-<div id="secondary" hidden><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
+<div id="more" hidden><button id="evaluate">局勢分析</button><div id="evaluation" hidden role="status"></div><button hidden id="jump">整盤覆盤</button></div></div><small id="offline">檢查離線狀態</small><p id="status" role="status">準備 B6</p><div id="result"></div>
+<div id="secondary" hidden><div class="row"><button id="export">匯出 SGF</button><button id="newGame">新局</button><button id="resign">認輸</button></div><small>簡單劫，禁止自殺。雙方連續停手後，點選死子再結算。進度只存在此裝置。</small></div><div id="lessonTools" hidden><button id="keep">收藏這一手</button> <button id="line">試走老師首選</button></div>
 <p id="stats"></p><button id="review">複習不同選點</button>
 <details><summary>大師 AI · B28 選配下載</summary><p id="storage"></p>
 <div class="row"><button id="install">下載約 44 MB</button><button id="remove" disabled>移除 B28</button></div>
@@ -151,17 +151,17 @@ body:has(#prefs[open]){overflow:hidden}
 </aside></main>
 <section id="report" hidden>
 <div class="row"><b>整盤覆盤</b><small id="coverage"></small><button id="closeReport">收起</button></div>
-<p id="explain">掃描黑棋每次落子，略過停手。可隨時暫停，稍後續跑。</p>
+<p id="explain">掃描玩家每次落子，略過停手。可隨時暫停，稍後續跑。</p>
 <label><input type="checkbox" id="deep"> <span id="deepText">B28 複查前三手</span></label>
 <div class="row"><button id="scan">開始覆盤</button><button id="pauseScan" hidden>暫停</button><small id="scanState" role="status"></small></div>
 <progress id="meter" value="0" max="1"></progress>
 <div id="highlights"></div>
 <details id="allRows"><summary>逐手明細</summary><div id="each"></div></details>
-<small>黑棋視角 · 估計差距＝推薦手後黑方目差 − 實戰手後黑方目差。快速搜尋僅供篩選，正值不代表確定失誤。複查若與初篩不同，請回到原局再試。</small>
+<small>玩家視角 · 估計差距＝推薦手後己方目差 − 實戰手後己方目差。快速搜尋僅供篩選，正值不代表確定失誤。複查若與初篩不同，請回到原局再試。</small>
 </section>
 <section id="school"><div class="row"><b>我的研習簿</b><button id="daily">今日複習</button></div>
 <small id="due"></small>
 <div id="shelf"><select id="items" aria-label="個人題目"></select><button id="openItem">重練</button><button id="forget">移除</button></div>
 <div id="progress"></div><small>不同選點不一定是失誤。一致率會受模型和搜尋次數影響，僅供複習參考。</small>
 <div class="row"><button id="backup">備份學習紀錄</button><button id="restore">還原備份</button><input type="file" id="file" accept=".json" hidden></div>
-<small id="feedback" role="status">資料保存在本機。備份包含棋局與練習，不包含模型。</small></section><footer><small>關於與授權 · Kaya 改作 · AGPL-3.0 · 無擔保<br><a href="source.zip" download>下載對應原始碼</a><a href="NOTICE.txt">來源</a><a href="LICENSE">授權條款</a><br>選點題採面積計分，原局為日本規則貼 6.5 目。</small></footer><script type="module" src="ui.js"></script></html>
+<small id="feedback" role="status">資料保存在本機。備份包含棋局與練習，不包含模型。</small></section><footer><details><summary>關於與授權</summary><small>Kaya 改作 · AGPL-3.0 · 無擔保<br><a href="source.zip" download>下載對應原始碼</a><a href="NOTICE.txt">來源</a><a href="LICENSE">授權條款</a><br>選點題採面積計分，原局為日本規則貼 6.5 目。</small></details></footer><script type="module" src="ui.js"></script></html>

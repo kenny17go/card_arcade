@@ -46,8 +46,8 @@ export function overview(book){
  return ['已練 '+a.length+' 次（保留最近 500 次）',
   '首選一致率　近 10 次 '+rate(a.slice(-10))+' · 前 10 次 '+rate(a.slice(-20,-10)),
   top?'近期不同選點最多　'+top[0]+'（'+top[1]+' 次）':'先選點再分析，就能累積練習紀錄。',
-  '已完成 '+book.games.length+' 局 · 計分對局 '+official.length+' 局，黑勝 '+official.filter(x=>x.lead>0).length+' 局',
-  ...levels.map((l,i)=>{const rows=official.filter(x=>x.level===i);return rows.length?l+' · '+rows.filter(x=>x.lead>0).length+' 勝 / '+rows.length+' 局':''})
+  '已完成 '+book.games.length+' 局 · 計分對局 '+official.length+' 局，玩家勝 '+official.filter(x=>x.lead*(x.human??1)>0).length+' 局',
+  ...levels.map((l,i)=>{const rows=official.filter(x=>x.level===i);return rows.length?l+' · '+rows.filter(x=>x.lead*(x.human??1)>0).length+' 勝 / '+rows.length+' 局':''})
  ].filter(Boolean).join('\n')
 }
 export function validate(data,ids){

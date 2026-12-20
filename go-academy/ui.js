@@ -12,13 +12,36 @@ function stats(){
  try{localStorage.setItem(key,JSON.stringify({records,log}))}catch{$('stats').textContent+=' · 無法存檔'}
 }
 const pending=()=>Object.keys(records).filter(k=>records[k].retry).sort((a,b)=>records[a].time-records[b].time)
+const displayKey='go-academy.display.v1'
+let display={sound:true,coordinates:true,numbers:false},audio
+try{const saved=JSON.parse(localStorage.getItem(displayKey));for(const k of Object.keys(display))if(typeof saved?.[k]==='boolean')display[k]=saved[k]}catch{}
+for(const k of Object.keys(display)){
+ $(k).checked=display[k]
+ $(k).onchange=()=>{display[k]=$(k).checked;try{localStorage.setItem(displayKey,JSON.stringify(display))}catch{}if(board)draw()}
+}
+function unlockAudio(){
+ if(!display.sound)return
+ try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+}
+document.addEventListener('pointerdown',unlockAudio,{passive:true})
+document.addEventListener('keydown',unlockAudio)
+function stoneSound(){
+ if(!display.sound||audio?.state!=='running')return
+ try{
+ const t=audio.currentTime,b=audio.createBuffer(1,Math.ceil(audio.sampleRate*.065),audio.sampleRate),d=b.getChannelData(0)
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(audio.sampleRate*.009))
+ const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain()
+ s.buffer=b;f.type='bandpass';f.frequency.value=1300;f.Q.value=.8;g.gain.value=.28
+ s.connect(f).connect(g).connect(audio.destination);s.start(t)
+ }catch{}
+}
 function draw(){
  c.fillStyle='#eac184';c.fillRect(0,0,1200,1200)
  c.textAlign='center';c.textBaseline='middle';c.font='29px system-ui'
  c.fillStyle=c.strokeStyle='#604120';c.lineWidth=2
  for(let i=0;i<19;i++){
   const t=60+i*60
-  c.fillText(cols[i],t,23);c.fillText(19-i,26,t)
+  if(display.coordinates){c.fillText(cols[i],t,23);c.fillText(19-i,26,t)}
   c.beginPath();c.moveTo(60,t);c.lineTo(1140,t);c.moveTo(t,60);c.lineTo(t,1140);c.stroke()
  }
  const dot=(x,y,r,color,ring=false)=>{
@@ -32,7 +55,8 @@ function draw(){
    const g=c.createRadialGradient(x-10,y-12,1,x,y,31)
    g.addColorStop(0,s===1?'#575958':'#fff');g.addColorStop(1,s===1?'#090b0b':'#dbd6c9')
    dot(x,y+3,29,'#0003');dot(x,y,29,g)
-   if(m===moves.at(-1)?.[1])dot(x,y,14,'#e45837',true)
+   if(display.numbers){const n=moves.findLastIndex(a=>a[1]===m)+1;if(n){c.fillStyle=s===1?'white':'#252525';c.font='24px system-ui';c.fillText(n,x,y);c.font='29px system-ui'}}
+   if(m===moves.at(-1)?.[1])dot(x,y,display.numbers?25:14,'#e45837',true)
   }
   if(game&&!studying()&&state.dead.includes(m))dot(x,y,19,'#c33',true)
   const n=list.findIndex(a=>a.move===m)
@@ -106,6 +130,7 @@ function stop(){
  clearTimeout(timer);worker?.terminate();worker=null;ready=false
 }
 function fail(msg){
+ evaluating=false
  stop();lock(false);$('status').textContent=msg
 }
 const seconds=t=>(t/1000).toFixed(2)+' 秒'
@@ -122,7 +147,7 @@ async function init(){
    if(worker!==w)return
    if(d.ready){
     clearTimeout(timer);ready=true;loadTime=seconds(performance.now()-t)
-    $('status').textContent=model+' 已就緒 · 載入 '+loadTime;lock(false);if(whiteToPlay())$('run').click();return
+    $('status').textContent=model+' 已就緒 · 載入 '+loadTime;lock(false);if(aiToPlay())$('run').click();return
    }
    if(d.error)return fail(d.error)
    if(d.n>0&&Number.isFinite(d.lead)&&Number.isFinite(d.win)&&d.list?.some(a=>a.visits>0))latest=d
@@ -139,17 +164,27 @@ function localShape(move){
  const libs=after.getLiberties(point).length,taken=after.getCaptures(sign)-board.getCaptures(sign)
  return move+' 落子後，這串棋有 '+libs+' 氣'+(taken?'，提掉 '+taken+' 子':'')+(libs===1?'。只剩一氣，留意對方提子。':'。')
 }
+let evaluating=false
 function finish(cut){
  clearTimeout(timer)
  if(cut)stop()
- if(!latest)return fail('未取得有效候選，請重試')
+ if(!latest){evaluating=false;return fail('未取得有效候選，請重試')}
+ if(evaluating){
+  evaluating=false
+  const {win,lead,n}=latest
+  if(!Number.isFinite(win)||win<0||win>1||!Number.isFinite(lead))return fail('局勢分析資料不足')
+  const p=win*100
+  $('evaluation').hidden=false
+  $('evaluation').textContent='黑 '+p.toFixed(1)+'% · 白 '+(100-p).toFixed(1)+'% · '+(lead>=0?'黑':'白')+'優 '+Math.abs(lead).toFixed(1)+' 目'+(n<8?'（搜尋量少，僅供參考）':'（AI 估計）')
+  $('status').textContent='局勢分析完成';lock(false);return
+ }
  if(variation){
   list=latest.list.filter(a=>a.visits>0).slice(0,3)
   $('result').textContent='可能回應 · '+list.map(a=>a.move).join('、')+'\n'+localShape(list[0].move)
   $('status').textContent=$('model').value+' · 試走分析 '+seconds(performance.now()-start)
   draw();lock(false);return
  }
- if(whiteToPlay())return reply()
+ if(aiToPlay())return reply()
  const {n,win,lead}=latest
  list=latest.list.filter(a=>a.visits>0).slice(0,3)
  const elapsed=seconds(performance.now()-start),id=game?moves.length:lesson?.id||$('turn').value,model=$('model').value
@@ -194,12 +229,16 @@ function finish(cut){
  log.unshift(new Date().toLocaleTimeString('zh-TW')+' 第 '+id+' 手 · '+summary+' · '+list[0].move);log=log.slice(0,10)
  stats();draw();lock(false)
 }
+$('evaluate').onclick=()=>{
+ if(busy||!ready||rated()||aiToPlay()||studying()||state.phase!=='play')return
+ evaluating=true;$('evaluation').hidden=true;$('run').onclick()
+}
 $('run').onclick=()=>{
  if(!ready)return init()
 
  latest=null;start=performance.now();lock(true);$('status').textContent='思考中…'
  timer=setTimeout(()=>finish(true),budget-250)
- const visits=whiteToPlay()?academy.caps[(state.settings||settings()).level]:256
+ const visits=aiToPlay()?academy.caps[(state.settings||settings()).level]:256
  worker.postMessage({moves,budget,visits})
 }
 function change(id){lesson=null;$('turn').value=id;reset();lock(false)}
@@ -240,7 +279,7 @@ document.onvisibilitychange=()=>{
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.1.4',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1.5',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -249,8 +288,17 @@ if('serviceWorker' in navigator){
 }else $('offline').textContent='無離線快取'
 import * as match from './match.mjs'
 let game=false,state=match.start(),broken=false,cursor=null
+let clockAt=performance.now()
+function clockTick(){
+ const now=performance.now(),elapsed=now-clockAt;clockAt=now
+ if(game&&!broken&&!studying()&&state.phase==='play'&&!document.hidden&&!document.body.classList.contains('landing')&&!evaluating){state.clock??=[0,0];state.clock[state.turn===1?0:1]+=elapsed}
+ const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+ $('clock').textContent='黑 '+fmt(state.clock?.[0]||0)+' · 白 '+fmt(state.clock?.[1]||0)
+}
+setInterval(clockTick,250)
 const studying=()=>cursor!==null
-const whiteToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn===-1
+const humanColor=()=>state.settings?.human??1
+const aiToPlay=()=>game&&!broken&&!studying()&&state.phase==='play'&&state.turn!==humanColor()
 // Keep the original controls and handlers when moving between practice and play.
 const panels=[
  ['config',[$('settings'),$('limits'),$('model'),$('secondary')]],
@@ -278,14 +326,19 @@ $('options').onclick=()=>{
 }
 $('done').onclick=()=>$('prefs').close()
 function quietStatus(){
- $('status').classList.toggle('quiet',/^B(6|28) (已就緒|白棋 .* 次搜尋$)/.test($('status').textContent))
+ $('status').classList.toggle('quiet',/^B(6|28) (已就緒|AI .* 次搜尋$)/.test($('status').textContent))
 }
 new MutationObserver(quietStatus).observe($('status'),{childList:true})
 function gameButtons(){
+ $('evaluate').hidden=rated()||studying()||state.phase!=='play'||aiToPlay()||broken
+ $('evaluate').disabled=busy||!ready||!!variation
  $('matchLabel').textContent=$('rated').selectedOptions[0].text+' · '+$('level').selectedOptions[0].text.split(' ')[0]
 
- const review=state.phase==='review',finished=state.phase==='finished',white=state.turn===-1
+ const review=state.phase==='review',finished=state.phase==='finished',white=state.turn!==humanColor()
  const active=state.moves.length>0
+ $('humanColor').disabled=busy
+ $('resign').disabled=busy||broken||studying()||state.phase!=='play'
+ $('colors').textContent='你執'+(humanColor()===1?'黑':'白')+' · AI 執'+(humanColor()===1?'白':'黑')+' · 19 路面積計分 · 貼 7.5 目'
  $('rated').disabled=$('level').disabled=busy||active
  $('limits').textContent=rated()?'計分局 · 不提供提示、悔棋及中途回看':'練習局 · 搜尋上限不代表段位，每手最多約 10 秒'
  if($('model').value==='B28')$('limits').textContent+='。B28 可能先達時間上限。'
@@ -308,9 +361,10 @@ function gameButtons(){
  $('pass').textContent=review?'恢復對弈':'停一手'
  $('run').hidden=(rated()&&!white&&ready)||(!studying()&&(review||finished))||broken
  $('run').disabled=busy
- $('run').textContent=!ready?'重載引擎':whiteToPlay()?'白棋應手':'看老師建議'
+ $('run').textContent=!ready?'重載引擎':aiToPlay()?'AI 應手':'看老師建議'
 }
 function renderGame(){
+ $('evaluation').hidden=true
  clearStudy()
  const view=studying()?state.moves.slice(0,cursor).reduce(match.play,match.start()):state
  list=[];board=view.board;moves=view.moves.map((m,i)=>[i%2?'W':'B',m])
@@ -319,10 +373,11 @@ function renderGame(){
  const last=view.moves.at(-1)
  $('summary').textContent=(studying()?'回看 ':'已下 ')+moves.length+' 手 · '+(ended?'已結算':review?'終局確認':view.turn===1?'輪黑':'輪白')
  $('takes').textContent='提子　黑 '+board.getCaptures(1)+' · 白 '+board.getCaptures(-1)
- $('pick').textContent=broken?'存檔無法讀取，已保留原檔。':studying()?'可先試選下一手，再請老師分析。原局會保留。':ended?'棋局已保存，可回看或匯出。':review?'點選整串死子，紅圈標記。再點一次可取消。':view.turn===1?'選點後按確認落子。':'等待 AI 應手'
+ $('pick').textContent=broken?'存檔無法讀取，已保留原檔。':studying()?'可先試選下一手，再請老師分析。原局會保留。':ended?'棋局已保存，可回看或匯出。':review?'點選整串死子，紅圈標記。再點一次可取消。':view.turn===humanColor()?'選點後按確認落子。':'等待 AI 應手'
  if(last==='pass')$('pick').textContent='上一手停手。'+$('pick').textContent
  $('result').textContent=''
- if(review||ended){
+ if(view.resigned){$('result').textContent=(view.resigned===1?'黑':'白')+'棋認輸 · '+(view.resigned===1?'白':'黑')+'勝'}
+ else if(review||ended){
   const {black,white,neutral,lead}=match.score(state)
   $('result').textContent='黑 '+black+' · 白 '+white+'（含貼目） · 中立 '+neutral+'\n'+(review?'試算 · ':'終局 · ')+(lead>0?'黑':'白')+'勝 '+Math.abs(lead)+' 目'
  }
@@ -332,8 +387,9 @@ function renderGame(){
  gameButtons()
 }
 function commit(next){
- if(next.moves.length)next.settings=state.settings||settings()
- if(next.moves.length&&!state.moves.length)next.settings=settings()
+ clockTick()
+ if(next.moves.length||next.resigned||!next.settings)next.clock=[...(state.clock||[0,0])]
+ if(next.moves.length||next.settings||state.settings)next.settings=next.settings||state.settings||settings()
  try{match.save(next)}catch{$('status').textContent='無法存檔，操作未生效。請檢查儲存空間。';return false}
  if(!next.moves.length){report=null;try{localStorage.removeItem(review.cacheKey)}catch{}}
  state=next;cursor=null;renderGame();lock(false);return true
@@ -344,7 +400,7 @@ function selectMove(m){
   try{commit(match.toggle(state,m))}catch{$('status').textContent='請點選棋子。'}
   return
  }
- if(!studying()&&(state.phase!=='play'||state.turn!==1))return
+ if(!studying()&&(state.phase!=='play'||state.turn!==humanColor()))return
  try{
   board.makeMove(moves.length%2?-1:1,match.point(m),rules)
   choose(m)
@@ -354,6 +410,7 @@ function selectMove(m){
 }
 function human(m){
  if(!commit(match.play(state,m)))return
+ if(m!=='pass')stoneSound()
  if(state.phase==='review')$('status').textContent='雙方停手'
  else $('run').click()
 }
@@ -365,7 +422,8 @@ function reply(){
   let next
   try{next=match.play(state,m)}catch{continue}
   if(commit(next)){
-   const line=$('model').value+' 白棋 '+(m==='pass'?'停一手':m)+' · '+seconds(performance.now()-start)+' · '+latest.n+' 次搜尋'
+   if(m!=='pass')stoneSound()
+   const line='AI '+(m==='pass'?'停一手':m)
    $('status').textContent=line
    log.unshift('對弈第 '+state.moves.length+' 手 · '+line);log=log.slice(0,10);stats()
   }
@@ -387,16 +445,21 @@ $('pass').onclick=()=>{
  if(state.phase==='review'){
   if(commit(match.resume(state))){
    $('status').textContent='已撤回兩次停手'
-   if(whiteToPlay())$('run').click()
+   if(aiToPlay())$('run').click()
   }
  }else if(confirm('確定停一手？'))human('pass')
 }
 $('undo').onclick=()=>{
  if(confirm('回到你上次落子前？')&&commit(match.rewind(state)))$('status').textContent='已悔棋'
 }
+$('resign').onclick=()=>{
+ if(busy||state.phase!=='play'||!confirm('確定認輸並結束棋局？'))return
+ if(commit(match.resign(state,humanColor()))){book.games.push({...state.settings||settings(),lead:-humanColor(),resigned:true,time:Date.now()});book.games=book.games.slice(-200);updateBook();$('prefs').close();$('status').textContent='已認輸，可回看棋局'}
+}
 $('newGame').onclick=()=>{
  if(!confirm('新局會取代目前棋局。確定開始？'))return
- if(commit(match.start())){broken=false;renderGame();$('status').textContent='新局已就緒'}
+ const next=match.start();next.settings=settings();next.settings.human=Number($('humanColor').value)|| (Math.random()<.5?1:-1)
+ if(commit(next)){broken=false;renderGame();$('status').textContent='新局已就緒';if(aiToPlay())$('run').click()}
 }
 $('export').onclick=()=>{
  const a=document.createElement('a')
@@ -407,7 +470,7 @@ $('export').onclick=()=>{
 function seek(n){
  cursor=n;renderGame()
  $('status').textContent=studying()?'回看不改寫對局':'已返回原局'
- if(whiteToPlay()&&ready)$('run').click()
+ if(aiToPlay())$('run').click()
 }
 $('replay').onclick=()=>seek(Math.max(0,state.moves.length-2))
 $('seek').oninput=e=>seek(Number(e.target.value))
@@ -426,6 +489,7 @@ $('mode').onclick=()=>{
    state=match.restore();broken=false
    if(state.moves.length&&!state.settings)state.settings={level:2,rated:false,model:$('model').value}
    if(state.settings){
+    $('humanColor').value=String(state.settings.human??1)
     $('rated').value=state.settings.rated?'1':'0';$('level').value=String(state.settings.level)
     if(rated()&&state.settings.model!==$('model').value){
      if(state.settings.model==='B28'&&$('model').options[1].disabled){
@@ -441,7 +505,7 @@ $('mode').onclick=()=>{
  }
  reset();lock(false)
  $('status').textContent=$('model').value+(ready?' 已就緒':' 待載入')
- if(whiteToPlay()&&ready)$('run').click()
+ if(aiToPlay()&&ready)$('run').click()
 }
 
 import * as academy from './academy.mjs'
@@ -516,7 +580,7 @@ $('line').onclick=()=>{
  lock(false);$('run').onclick()
 }
 function settings(){
- return {rated:$('rated').value==='1',level:Number($('level').value),model:$('model').value}
+ return {human:state.settings?.human??1,rated:$('rated').value==='1',level:Number($('level').value),model:$('model').value}
 }
 function rated(){return game&&state.phase!=='finished'&&(state.settings||settings()).rated}
 $('rated').onchange=$('level').onchange=()=>{
@@ -600,17 +664,17 @@ function reportMove(r){
  return row
 }
 function showReport(note){
- const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!whiteToPlay()&&review.indices(state.moves).length>0
+ const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!aiToPlay()&&review.indices(state.moves,humanColor()).length>0
  $('jump').hidden=$('report').hidden=!visible
  if(!visible){$('report').classList.remove('expanded');shown='';return}
- const key=state.moves.join(',')
+ const key=(humanColor()===1?'':'W:')+state.moves.join(',')
  if(report?.key!==key){
-  report=review.previous(state.moves);shown='';persisted=true
+  report=review.previous(state.moves,humanColor());shown='';persisted=true
   $('scanState').textContent=''
   $('each').replaceChildren()
   $('allRows').open=false
  }
- const rows=report.rows,count=review.indices(state.moves).length,done=rows.length===count
+ const rows=report.rows,count=review.indices(state.moves,humanColor()).length,done=rows.length===count
  const installed=!$('model').options[1].disabled
  const targets=done?review.targets(rows):[],checked=targets.filter(x=>x.deep).length
  $('deep').disabled=busy||!installed
@@ -621,14 +685,14 @@ function showReport(note){
  $('scan').textContent=done?$('scan').disabled?'覆盤完成':'用 B28 複查':rows.length?'繼續覆盤':'開始覆盤'
  $('meter').max=count+(installed&&autoDeep?targets.length:0)
  $('meter').value=rows.length+(installed&&autoDeep?checked:0)
- $('coverage').textContent='黑棋 '+rows.length+' / '+count+' 手'+(checked?' · B28 已查 '+checked+' 手':'')
+ $('coverage').textContent='玩家 '+rows.length+' / '+count+' 手'+(checked?' · B28 已查 '+checked+' 手':'')
  if(note)$('scanState').textContent=note+(persisted?'':' · 進度無法儲存')
  const stamp=[rows.length,checked,busy].join('/')
  if(stamp===shown)return
  shown=stamp
  const same=rows.filter(x=>x.actual===x.best).length
  const gaps=review.ranked(rows)
- $('explain').textContent=rows.length?'B6 首選相同 '+same+' 手 · 估差至少 3 目 '+gaps.filter(x=>x.gap>=3).length+' 手 · 資料不足 '+rows.filter(x=>x.gap===null).length+' 手。'+(gaps.length?'以下依 B6 初篩差距排序。':'可展開逐手明細。'):'掃描你的黑棋落子，略過停手。可隨時暫停，稍後續跑。新局會取代報告，請先收藏。'
+ $('explain').textContent=rows.length?'B6 首選相同 '+same+' 手 · 估差至少 3 目 '+gaps.filter(x=>x.gap>=3).length+' 手 · 資料不足 '+rows.filter(x=>x.gap===null).length+' 手。'+(gaps.length?'以下依 B6 初篩差距排序。':'可展開逐手明細。'):'掃描你的落子，略過停手。可隨時暫停，稍後續跑。新局會取代報告，請先收藏。'
  $('highlights').replaceChildren(...gaps.slice(0,3).map(reportMove))
  $('allRows').hidden=!rows.length||!!scanning
  if($('allRows').open&&!scanning)listRows()
@@ -652,7 +716,7 @@ async function scanGame(){
  try{
   await review.scan(state.moves,report,deep,scanning.signal,note=>{
    persisted=review.save(report);showReport(note)
-  })
+  },humanColor())
  }catch(e){message=scanning.signal.aborted?'已暫停，保留已完成的分析':'已停止 · '+e.message}
  finally{
   scanning=null;$('closeReport').disabled=false
