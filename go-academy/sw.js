@@ -1,5 +1,5 @@
-const prefix='go-academy-'+self.registration.scope+'-',cache=prefix+'1.0-2'
-const assets=['./','index.html','match.mjs','academy.mjs','ui.js','models.js','board.js','timed.js','positions','manifest.webmanifest','icon.svg','NOTICE.txt','LICENSE','b6.onnx',...['mjs','wasm'].map(x=>'wasm/1.24.3/ort-wasm-simd-threaded.'+x)]
+const prefix='go-academy-'+self.registration.scope+'-',cache=prefix+'1.1-1'
+const assets=['./','index.html','match.mjs','academy.mjs','review.mjs','ui.js','models.js','board.js','timed.js','positions','manifest.webmanifest','icon.svg','NOTICE.txt','LICENSE','b6.onnx',...['mjs','wasm'].map(x=>'wasm/1.24.3/ort-wasm-simd-threaded.'+x)]
 self.oninstall=e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(assets.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==cache)await caches.delete(key)

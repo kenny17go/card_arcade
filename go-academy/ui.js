@@ -87,6 +87,7 @@ function reset(){
 }
 function lock(value){
  busy=value
+ showReport()
  for(const id of ['keep','line','daily','openItem','forget','backup','restore'])$(id).disabled=value
  if(variation){
   for(const id of ['mode','turn','next','retry','review','model','install','remove','confirmMove','pass','undo','newGame','run','replay','seek','back','prev','forward','daily','openItem','forget','rated','level'])$(id).disabled=true
@@ -232,11 +233,12 @@ $('remove').onclick=async()=>{
  try{await models.remove();await storage();$('model').value='B6';await init()}catch(e){$('storage').textContent=String(e);lock(false)}
 }
 document.onvisibilitychange=()=>{
+ if(document.hidden&&scanning){scanning.abort();return}
  if(document.hidden&&busy&&ready&&!controller)fail('已中止背景分析，請重新載入')
 }
 $('copy').onclick=async()=>{
  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'主畫面':'瀏覽器'
- const report=['Go Academy V1.0',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
+ const report=['Go Academy V1.1',mode,innerWidth+'×'+innerHeight,$('offline').textContent,$('storage').textContent,...log].join('\n')
  try{await navigator.clipboard.writeText(report);$('copy').textContent='已複製'}
  catch{$('log').textContent=report;$('copy').textContent='請長按紀錄複製'}
 }
@@ -299,6 +301,7 @@ function commit(next){
  if(next.moves.length)next.settings=state.settings||settings()
  if(next.moves.length&&!state.moves.length)next.settings=settings()
  try{match.save(next)}catch{$('status').textContent='無法存檔，操作未生效。請檢查儲存空間。';return false}
+ if(!next.moves.length){report=null;try{localStorage.removeItem(review.cacheKey)}catch{}}
  state=next;cursor=null;renderGame();lock(false);return true
 }
 function selectMove(m){
@@ -342,6 +345,7 @@ $('confirmMove').onclick=()=>{
    book.games.push({...state.settings,lead:match.score(state).lead,time:Date.now()})
    book.games=book.games.slice(-200);updateBook()
    $('status').textContent='結算完成'
+   if(!document.hidden)scanGame()
   }
  }else if(pick)human(pick)
 }
@@ -518,6 +522,111 @@ $('file').onchange=async e=>{
  }catch{$('feedback').textContent='還原失敗，請檢查格式與儲存空間。'}
 }
 showBook()
+
+import * as review from './review.mjs'
+let scanning=null,report=null,shown='',persisted=true,autoDeep=true
+function reportMove(r){
+ const row=document.createElement('article')
+ const title=document.createElement('strong')
+ title.textContent='第 '+(r.i+1)+' 手 · '+r.tag+' · 實戰 '+r.actual
+ row.append(title)
+ for(const [model,x] of [['B6',r],['B28',r.deep]]){
+  if(!x)continue
+  const line=document.createElement('div')
+  const delta=x.actual===x.best?'與實戰相同':x.gap===null?'資料不足':(x.gap>0?'+':'')+x.gap.toFixed(1)+' 目'
+  line.textContent=model+' 首選 '+review.label(x.best)+' · '+delta
+  const n=document.createElement('small')
+  n.textContent='選點搜尋 '+x.n+' 次'+(x.pair?' · 兩邊各 '+x.pair+' 次':'')
+  row.append(line,n)
+ }
+ const tip=document.createElement('p')
+ tip.textContent=academy.prompts[r.tag]||''
+ if(r.deep){
+  const note=document.createElement('strong')
+  note.textContent=r.deep.gap===null?'複查資料不足':r.deep.gap<=0?'複查未確認差距，請自行重試':r.deep.best===r.best?'兩模型首選相同':'兩模型首選不同，建議比較兩種走法'
+  row.append(note)
+ }
+ row.append(tip)
+ const buttons=document.createElement('div')
+ buttons.className='row'
+ const retry=document.createElement('button'),keep=document.createElement('button')
+ retry.textContent='回到原局重練';keep.textContent='加入研習簿'
+ retry.disabled=keep.disabled=busy||!!variation
+ retry.onclick=()=>{
+  seek(r.i)
+  $('status').textContent='第 '+(r.i+1)+' 手 · 試選後按看老師建議，不會改寫原局。'
+  canvas.scrollIntoView({block:'start'})
+ }
+ keep.onclick=()=>{
+  const item=academy.addLesson(book,state.moves.slice(0,r.i),r.actual,(r.deep||r).best,r.deep?'B28':'B6',r.tag)
+  updateBook('已收藏第 '+(r.i+1)+' 手')
+  $('items').value=item.id;keep.textContent=stored?'已加入':'暫存於本頁'
+ }
+ buttons.append(retry,keep);row.append(buttons)
+ return row
+}
+function showReport(note){
+ const visible=game&&!broken&&!rated()&&!variation&&!studying()&&!whiteToPlay()&&review.indices(state.moves).length>0
+ $('report').hidden=!visible
+ if(!visible){shown='';return}
+ const key=state.moves.join(',')
+ if(report?.key!==key){
+  report=review.previous(state.moves);shown='';persisted=true
+  $('scanState').textContent=''
+  $('each').replaceChildren()
+  $('allRows').open=false
+ }
+ const rows=report.rows,count=review.indices(state.moves).length,done=rows.length===count
+ const installed=!$('model').options[1].disabled
+ const targets=done?review.targets(rows):[],checked=targets.filter(x=>x.deep).length
+ $('deep').disabled=busy||!installed
+ $('deep').checked=installed&&autoDeep
+ $('deepText').textContent=installed?'B28 複查差距最大的 3 手':'未安裝 B28 · 僅使用 B6'
+ $('scan').hidden=!!scanning;$('pauseScan').hidden=!scanning
+ $('scan').disabled=busy||(done&&(!installed||!autoDeep||checked===targets.length))
+ $('scan').textContent=done?$('scan').disabled?'覆盤完成':'用 B28 複查':rows.length?'繼續覆盤':'開始覆盤'
+ $('meter').max=count+(installed&&autoDeep?targets.length:0)
+ $('meter').value=rows.length+(installed&&autoDeep?checked:0)
+ $('coverage').textContent='黑棋 '+rows.length+' / '+count+' 手'+(checked?' · B28 已查 '+checked+' 手':'')
+ if(note)$('scanState').textContent=note+(persisted?'':' · 進度無法儲存')
+ const stamp=[rows.length,checked,busy].join('/')
+ if(stamp===shown)return
+ shown=stamp
+ const same=rows.filter(x=>x.actual===x.best).length
+ const gaps=review.ranked(rows)
+ $('explain').textContent=rows.length?'B6 首選相同 '+same+' 手 · 估差至少 3 目 '+gaps.filter(x=>x.gap>=3).length+' 手 · 資料不足 '+rows.filter(x=>x.gap===null).length+' 手。'+(gaps.length?'以下依 B6 初篩差距排序。':'可展開逐手明細。'):'掃描你的黑棋落子，略過停手。可隨時暫停，稍後續跑。新局會取代報告，請先收藏。'
+ $('highlights').replaceChildren(...gaps.slice(0,3).map(reportMove))
+ $('allRows').hidden=!rows.length||!!scanning
+ if($('allRows').open&&!scanning)listRows()
+}
+function listRows(){
+ $('each').replaceChildren(...report.rows.map(reportMove))
+}
+$('allRows').ontoggle=()=>{if($('allRows').open&&!scanning&&report)listRows()}
+$('deep').onchange=()=>{autoDeep=$('deep').checked;showReport()}
+$('pauseScan').onclick=()=>scanning?.abort()
+async function scanGame(){
+ if(busy||scanning||$('report').hidden||$('scan').disabled)return
+ const deep=$('deep').checked
+ stop();clearStudy();renderGame()
+ scanning=new AbortController()
+ lock(true)
+ $('report').scrollIntoView({block:'nearest'})
+ $('status').textContent='整盤覆盤中，可按暫停返回對弈。'
+ let message='覆盤完成'
+ try{
+  await review.scan(state.moves,report,deep,scanning.signal,note=>{
+   persisted=review.save(report);showReport(note)
+  })
+ }catch(e){message=scanning.signal.aborted?'已暫停，保留已完成的分析':'已停止 · '+e.message}
+ finally{
+  scanning=null
+  if(document.hidden){lock(false);$('status').textContent='請重載引擎'}
+  else await init()
+  showReport(message)
+ }
+}
+$('scan').onclick=scanGame
 
 lock(true)
 const positions=(await (await fetch('./positions')).text()).trim().split('\n').map(s=>JSON.parse(s))
